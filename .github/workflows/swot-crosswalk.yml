@@ -1,0 +1,80 @@
+name: Build NZ SWOT reach crosswalk
+
+# Versioned source data, so rebuild manually when the method or input version changes.
+# This is a screening crosswalk for VPU 514, not a global or human-verified mapping.
+on:
+  push:
+    branches: [codex/verify-swot-nz-crosswalk]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swot-crosswalk-514
+  cancel-in-progress: false
+
+jobs:
+  crosswalk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d696098da3f2770c6c2b5ba75144e33811771c68
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install build and Archive dependencies
+        run: >-
+          python -m pip install ".[archive,basins]" "fsspec[http]==2026.7.0"
+          "geopandas==1.1.4" "shapely==2.1.2" "pyogrio==0.13.0" "pyproj==3.7.1"
+          "numpy==1.26.4" "pandas==2.3.3"
+      - name: Read pinned inputs (116 MB VPU and one SWORD region)
+        run: python -m aquascope.archive.swot_crosswalk download
+      - name: Build the complete crosswalk and screening report
+        run: python -m aquascope.archive.swot_crosswalk build
+      - name: Keep the candidate mapping for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: swot-crosswalk-vpu514
+          path: build/swot
+          retention-days: 7
+          if-no-files-found: error
+      - name: Coverage summary
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          from aquascope.archive.swot_crosswalk import ARCHIVE_PATH
+          m = json.loads((Path("build") / ARCHIVE_PATH / "manifest.json").read_text())
+          print("## New Zealand VPU 514 / SWORD v17b\n")
+          print(m["caveat"])
+          for name, group in m["summary"]["coverage"].items():
+              print(f"\n{name}: {group['geoglows_reaches']} reaches; {group['counts']}")
+          print("\nCoverage is not positional accuracy or SWOT observation availability.")
+          PY
+
+  checks:
+    name: Archive tests and documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d696098da3f2770c6c2b5ba75144e33811771c68
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test and documentation dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libcairo2-dev libfreetype-dev libffi-dev libjpeg-dev libpng-dev libz-dev pkg-config
+          python -m pip install '.[archive,basins,docs,dev]' 'fsspec[http]==2026.7.0' 'geopandas==1.1.4' 'shapely==2.1.2' 'pyogrio==0.13.0' 'pyproj==3.7.1' 'numpy==1.26.4' 'pandas==2.3.3'
+      - name: Archive, benchmark, workflow and public API tests
+        run: python -m pytest -q tests/test_archive/test_swot_crosswalk.py tests/test_benchmarks/test_swot_crosswalk.py tests/test_ci/test_workflows_parse.py tests/test_public_api.py
+      - name: Build documentation
+        run: mkdocs build --strict
