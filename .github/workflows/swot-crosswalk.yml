@@ -73,7 +73,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y libcairo2-dev libfreetype-dev libffi-dev libjpeg-dev libpng-dev libz-dev pkg-config
-          python -m pip install '.[archive,basins,docs,dev]' 'fsspec[http]==2026.7.0' 'geopandas==1.1.4' 'shapely==2.1.2' 'pyogrio==0.13.0' 'pyproj==3.7.1' 'numpy==1.26.4' 'pandas==2.3.3'
+          python -m pip install '.[archive,basins,docs,test]' 'fsspec[http]==2026.7.0' 'geopandas==1.1.4' 'shapely==2.1.2' 'pyogrio==0.13.0' 'pyproj==3.7.1' 'numpy==1.26.4' 'pandas==2.3.3'
       - name: Archive, benchmark, workflow and public API tests
         run: python -m pytest -q tests/test_archive/test_swot_crosswalk.py tests/test_benchmarks/test_swot_crosswalk.py tests/test_ci/test_workflows_parse.py tests/test_public_api.py
       - name: Build documentation
