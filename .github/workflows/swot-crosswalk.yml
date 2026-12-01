@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d696098da3f2770c6c2b5ba75144e33811771c68
+          ref: d895ed0b9fff6b97d7feae37f45a09961c859e08
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -35,6 +35,14 @@ jobs:
         run: python -m aquascope.archive.swot_crosswalk download
       - name: Build the complete crosswalk and screening report
         run: python -m aquascope.archive.swot_crosswalk build
+      - name: Compare output bytes against the independent Windows build
+        working-directory: build/swot/geoglows-v2-sword-v17b/vpu=514
+        run: |
+          sha256sum --check <<'SUMS'
+          491bee104e96c62fd7d17628d116c7ab164e5290d4f631e8e78f15e0f8889011  crosswalk.csv.gz
+          9406303c459f60f2baf2381d5606498e28c9008aa5fc03347fba8269008d8566  candidates.csv.gz
+          76676047ec6c3360201a9cd14653603c17ecf66c04ef3acde5301ac893eb81a2  manifest.json
+          SUMS
       - name: Keep the candidate mapping for review
         uses: actions/upload-artifact@v4
         with:
@@ -63,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d696098da3f2770c6c2b5ba75144e33811771c68
+          ref: d895ed0b9fff6b97d7feae37f45a09961c859e08
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-python@v5
