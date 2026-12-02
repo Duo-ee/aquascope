@@ -383,6 +383,15 @@ items:
     }
 
 
+@pytest.mark.parametrize("text, expected", [
+    ("items:\n  - false # keep disabled: note\n", {"items": [False]}),
+    ("items:\n  - | # description: note\n    text\n", {"items": ["text\n"]}),
+    ('items:\n  - key: "a # literal"\n', {"items": [{"key": "a # literal"}]}),
+])
+def test_sequence_comments_with_colons_are_not_mapping_entries(text, expected):
+    assert parse_block_yaml(text) == expected
+
+
 def test_a_commented_study_runs_without_pyyaml():
     text = """version: 2
 question: Which three donors?

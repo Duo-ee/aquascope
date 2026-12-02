@@ -504,6 +504,8 @@ def _split_key(content: str) -> tuple[str, str] | None:
     if content.startswith(("'", '"', "[", "{")):
         return None
     for j, ch in enumerate(content):
+        if ch == "#" and (j == 0 or content[j - 1].isspace()):
+            return None
         if ch == ":" and (j + 1 == len(content) or content[j + 1] == " "):
             return content[:j].strip(), content[j + 1:].strip()
         if ch in " \t" and ":" not in content[j:]:
