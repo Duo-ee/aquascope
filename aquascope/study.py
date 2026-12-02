@@ -521,6 +521,7 @@ def _parse_mapping(rows: list[list[Any]], i: int, indent: int) -> tuple[dict[str
         if kv is None:
             raise ValueError(f"cannot read line {content!r} as a mapping entry")
         key, rest = kv
+        rest = _strip_inline_comment(rest)
         if rest in ("|", "|-", ">", ">-"):
             value, i = _block_scalar(rows, i + 1, indent, folded=rest.startswith(">"), keep=not rest.endswith("-"))
             out[key] = value
@@ -545,6 +546,8 @@ def _parse_sequence(rows: list[list[Any]], i: int, indent: int) -> tuple[list[An
     while i < len(rows) and rows[i][0] == indent and (rows[i][1] == "-" or rows[i][1].startswith("- ")):
         content = rows[i][1]
         rest = content[1:].lstrip()
+        if _split_key(rest) is None:
+            rest = _strip_inline_comment(rest)
         if rest == "":
             nxt = i + 1
             if nxt < len(rows) and rows[nxt][0] > indent:
@@ -578,8 +581,36 @@ def _block_scalar(rows: list[list[Any]], i: int, indent: int, *, folded: bool, k
     return (text + ("\n" if keep and text else "")), i
 
 
+def _strip_inline_comment(token: str) -> str:
+    """Remove a separated YAML comment, preserving hashes inside quoted values."""
+    quote: str | None = None
+    flow = token.startswith(("[", "{"))
+    previous = ""
+    i = 0
+    while i < len(token):
+        ch = token[i]
+        if quote:
+            if quote == '"' and ch == "\\":
+                i += 2
+                continue
+            if ch == quote:
+                if quote == "'" and token[i:i + 2] == "''":
+                    i += 2
+                    continue
+                quote = None
+                previous = ch
+        elif ch in ("'", '"') and (not previous or (flow and previous in "[{,:")):
+            quote = ch
+        elif ch == "#" and (i == 0 or token[i - 1].isspace()):
+            return token[:i].rstrip()
+        elif not ch.isspace():
+            previous = ch
+        i += 1
+    return token
+
+
 def _value(token: str) -> Any:
-    token = token.strip()
+    token = _strip_inline_comment(token.strip())
     if token in ("null", "~", ""):
         return None
     if token in ("true", "True"):
@@ -592,8 +623,6 @@ def _value(token: str) -> Any:
         return json.loads(token)
     except json.JSONDecodeError:
         pass
-    if " #" in token and not token.startswith('"'):
-        token = token.split(" #", 1)[0].rstrip()
     # A one-line flow collection with bare words: [a b, c] or {k: v, k2: v2}.
     if token.startswith("[") and token.endswith("]"):
         inner = token[1:-1].strip()

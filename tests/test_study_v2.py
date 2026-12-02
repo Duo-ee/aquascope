@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from unittest.mock import patch
 
+import pytest
+
 from aquascope.study import Step, Study, loads, parse_block_yaml, run_study, write_outputs
 
 V1_TEXT = """# An AquaScope study: the steps behind an answer, so it can be run again.
@@ -333,6 +335,70 @@ i: 'single ''quoted'''
     assert got["a"] == 1 and got["b"] == ["x", "y", 3] and got["c"] == {"k": "v", "n": 2}
     assert got["d"] == "folded text on two lines" and got["e"] == "literal\nlines\n"
     assert got["f"] == [{"g": 1, "h": [1, 2]}, "item text", "plain item"] and got["i"] == "single 'quoted'"
+
+
+@pytest.mark.parametrize("token, expected", [
+    ("12 # years", 12),
+    ("0.925 # filter coefficient", 0.925),
+    ("false # keep the option disabled", False),
+    ("null # use the default", None),
+    ("[1, 2] # periods", [1, 2]),
+    ('"a # inside quotes" # a comment', "a # inside quotes"),
+    ("'a # inside quotes' # a comment", "a # inside quotes"),
+    ("'it''s # inside quotes' # a comment", "it's # inside quotes"),
+    (r'"say \" # inside quotes" # a comment', 'say " # inside quotes'),
+    ('{"label": "a # inside quotes", "n": 2} # a comment', {"label": "a # inside quotes", "n": 2}),
+    ("river#12 # a station identifier", "river#12"),
+    ("O'Brien # a station name", "O'Brien"),
+    ("station, 'north # an observation", "station, 'north"),
+    ("site:'v # a station name", "site:'v"),
+    ("river,'bank # a station name", "river,'bank"),
+    ("false\t# a tab also separates a comment", False),
+    ("# an omitted value", None),
+])
+def test_the_subset_parser_preserves_scalar_types_before_inline_comments(token, expected):
+    value = parse_block_yaml(f"argument: {token}\n")["argument"]
+    assert value == expected
+    assert type(value) is type(expected)
+
+
+def test_inline_comments_are_allowed_on_block_headers_and_empty_values():
+    text = """literal: | # preserve the line break
+  first # part of the text
+  second
+folded:
+  - >- # join these lines
+    first
+    second
+nested: # a mapping follows
+  count: 2
+items:
+  - label: "a # inside quotes" # a comment
+"""
+    assert parse_block_yaml(text) == {
+        "literal": "first # part of the text\nsecond\n",
+        "folded": ["first second"],
+        "nested": {"count": 2},
+        "items": [{"label": "a # inside quotes"}],
+    }
+
+
+def test_a_commented_study_runs_without_pyyaml():
+    text = """version: 2
+question: Which three donors?
+steps:
+  - tool: donors
+    id: s1
+    arguments:
+      k: 3 # number of donors
+"""
+    with patch.dict("sys.modules", {"yaml": None}):
+        study = loads(text)
+    with patch("aquascope.study._tools", return_value=_fake_tools()):
+        run = run_study(study)
+    assert run.ok, run.failed_steps
+    assert run.results[0]["result"]["k"] == 3
+    assert len(run.results[0]["result"]["stations"]) == 3
 
 
 def test_a_gate_failed_dependency_only_blocks_the_steps_that_read_its_result():

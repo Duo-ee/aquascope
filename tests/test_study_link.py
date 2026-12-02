@@ -66,6 +66,17 @@ def test_every_recorded_study_yaml_opens(path: Path) -> None:
     assert len(opened["study"]["plan"]["steps"]) == len(json.loads(path.read_text("utf-8"))["study"]["steps"])
 
 
+def test_a_commented_yaml_option_keeps_its_type_when_opened():
+    text = (ROOT / "explorer" / "showcase" / "studies" / "kingston-flood" / "study.yaml").read_text("utf-8")
+    text = text.replace("bootstrap_ci: true", "bootstrap_ci: false # skip the bootstrap for this run")
+
+    opened = sl.open_study_yaml(text)
+
+    assert opened["ok"], opened["errors"]
+    frequency = next(step for step in opened["study"]["plan"]["steps"] if step["id"] == "s3")
+    assert frequency["arguments"]["bootstrap_ci"] is False
+
+
 def test_encode_decode_round_trip_both_forms() -> None:
     c = _compact()
     assert sl.decode(sl.encode(c)) == c

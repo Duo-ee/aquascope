@@ -7,6 +7,9 @@ All notable changes to AquaScope are documented here.
 
 ## [Unreleased]
 
+- Study YAML without PyYAML preserves numeric, boolean and null values before inline comments,
+  including options opened from a study link.
+
 - Build and read a versioned New Zealand GEOGLOWS-to-SWORD screening crosswalk (#788),
   with candidate evidence, pinned inputs and an opt-in Archive publication workflow.
 
