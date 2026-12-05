@@ -7,6 +7,9 @@ All notable changes to AquaScope are documented here.
 
 ## [Unreleased]
 
+- Keep NSE/log-NSE/KGE undefined on constant score domains, and reject unusable objectives before fitting any GR model instead of returning arbitrary parameters with a penalty score.
+- Reject missing or invalid GR5J/GR6J daily forcing before calibration, parameter reuse and climate projection, including pandas nullable values and missing snow temperatures (#311).
+
 - Compare GR4J/GR5J/GR6J on a chronological daily-observation holdout, with training-only low-flow thresholds, CemaNeige snowfall climatology and reproducible provenance (#311).
 
 - Select GR4J/GR5J/GR6J in daily-table Workbench/CLI/MCP analyses and catchment/climate studies, including degree-day snow calibration and model-safe parameter reuse (#311).

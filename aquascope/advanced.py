@@ -912,12 +912,30 @@ def catchment_model(
     except Exception as exc:  # noqa: BLE001
         out["error"] = f"ERA5 forcing unavailable: {exc}"
         return out
+    if hydro_model != "gr4j":
+        if (forcing.empty or not isinstance(forcing.index, pd.DatetimeIndex)
+                or not forcing.index.equals(pd.date_range(forcing.index[0], periods=len(forcing), freq="D"))):
+            out["error"] = f"{model_name} needs consecutive daily forcing; ERA5 has missing days."
+            return out
+        # Check before dropping rows, including boundary days. The same checks
+        # apply to saved parameters and fitting; auto snow selection needs T too.
+        needs_temperature = ("DDF" in given if given is not None
+                             else bool(snow) if not isinstance(snow, str) else True)
+        columns = ["p", "pet", *(["t"] if needs_temperature else [])]
+        forcing = forcing.copy()
+        for column in columns:
+            label = {"p": "precipitation", "pet": "PET", "t": "temperature"}[column]
+            error = f"{model_name} needs finite daily {label}; ERA5 has missing or invalid values."
+            try:
+                values = forcing[column].to_numpy(dtype=float, na_value=np.nan)
+            except (KeyError, TypeError, ValueError):
+                out["error"] = error
+                return out
+            if not np.isfinite(values).all() or (column != "t" and (values < 0).any()):
+                out["error"] = error
+                return out
+            forcing[column] = values
     forcing = forcing.dropna(subset=["p", "pet"])
-    if hydro_model != "gr4j" and (
-        forcing.empty or not forcing.index.equals(pd.date_range(forcing.index[0], periods=len(forcing), freq="D"))
-    ):
-        out["error"] = f"{model_name} needs consecutive daily forcing; ERA5 has missing days."
-        return out
     q_mm = (daily * 86.4 / area).reindex(forcing.index)
     n = len(forcing)
     wu = int((pd.Timestamp(start) - forcing.index[0]).days) if n else 0
@@ -1297,6 +1315,25 @@ def climate_projection(
             clim = clim.reindex(range(1, 367)).interpolate(limit_direction="both")
     rows = []
     for m, fr in frames.items():
+        if runoff_model is not None and clim is not None and hydro_model != "gr4j":
+            if (fr.empty or not isinstance(fr.index, pd.DatetimeIndex)
+                    or not fr.index.equals(pd.date_range(fr.index[0], periods=len(fr), freq="D"))):
+                out["error"] = f"{model_name} needs consecutive finite daily precipitation; CMIP6 model {m} has gaps."
+                return out
+            fr = fr.copy()
+            for column in ["p", "pet_oudin", *(["t"] if snow_p is not None else [])]:
+                error = f"{model_name} forcing is not finite and usable for CMIP6 model {m} ({column})."
+                try:
+                    values = fr[column].to_numpy(dtype=float, na_value=np.nan)
+                except (KeyError, TypeError, ValueError):
+                    out["error"] = error
+                    return out
+                # A nullable Series.all() skips pd.NA; inspect numeric arrays
+                # before dropna can remove a day or the snow routine can fill T.
+                if not np.isfinite(values).all() or (column != "t" and (values < 0).any()):
+                    out["error"] = error
+                    return out
+                fr[column] = values
         b, f = _window(fr, b0, b1), _window(fr, f0, f1)
         row: dict[str, Any] = {"model": m}
         pb, pf = b["p"].groupby(b.index.year).sum().mean(), f["p"].groupby(f.index.year).sum().mean()
@@ -1309,12 +1346,6 @@ def climate_projection(
         qf = _gev_q(f["p"].groupby(f.index.year).max().to_numpy(dtype=float), return_period)
         row["wettest_day_change_pct"] = _pct(qf, qb)
         if runoff_model is not None and clim is not None:
-            if hydro_model != "gr4j" and (
-                fr.empty or not fr.index.equals(pd.date_range(fr.index[0], periods=len(fr), freq="D"))
-                or not np.isfinite(fr["p"]).all() or (fr["p"] < 0).any()
-            ):
-                out["error"] = f"{model_name} needs consecutive finite daily precipitation; CMIP6 model {m} has gaps."
-                return out
             ff = fr.dropna(subset=["p"])
             doy = ff.index.dayofyear
             base_clim = b["pet_oudin"].groupby(b.index.dayofyear).mean().reindex(range(1, 367)).interpolate(
@@ -1323,7 +1354,6 @@ def climate_projection(
             pet_in = pd.Series(clim.reindex(doy).to_numpy() * np.clip(ratio, 0.0, 5.0), index=ff.index)
             if hydro_model != "gr4j" and (
                 not np.isfinite(pet_in).all() or (pet_in < 0).any()
-                or snow_p is not None and not np.isfinite(ff["t"]).all()
             ):
                 out["error"] = f"{model_name} forcing is not finite and usable for CMIP6 model {m}."
                 return out

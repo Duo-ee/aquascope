@@ -55,6 +55,12 @@ parameter set from another model is rejected, so X5/X6 cannot silently disappear
 in a later step. GR5J/GR6J add low-flow flexibility; measure validation skill on
 the catchment rather than assuming either model is better everywhere.
 
+GR5J/GR6J catchment and climate runs require complete daily precipitation and
+evaporation. Temperature must also be finite when selecting or running snow.
+These checks apply both to calibration and to reused parameters, including
+pandas nullable forcing: a missing first or last day cannot silently shorten
+the simulation. The tool returns an error identifying unusable forcing.
+
 1. **`describe_catchment`** gives the upstream area, which turns flow into a
    depth the model can balance against rainfall.
 2. **`catchment_model`** calibrates GR4J on the first half of the last 20

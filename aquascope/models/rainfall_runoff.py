@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -583,6 +583,29 @@ class CalibrationResult:
     simulated: pd.Series
 
 
+def _calibration_observations(
+    observed: pd.Series,
+    warmup_days: int,
+    objective: str,
+    objective_fn: Callable[[np.ndarray, np.ndarray], float],
+) -> np.ndarray:
+    """Reject an undefined scoring domain before starting an optimizer."""
+    if (
+        isinstance(warmup_days, (bool, np.bool_))
+        or not isinstance(warmup_days, (int, np.integer))
+        or not 0 <= warmup_days < len(observed)
+    ):
+        raise ValueError("Calibration warm-up must leave observations to evaluate.")
+    values: np.ndarray = observed.iloc[warmup_days:].to_numpy(dtype=float, na_value=np.nan)
+    if np.isfinite(values).sum() < 2:
+        raise ValueError(f"Cannot evaluate {objective} on the post-warm-up observations.")
+    with np.errstate(divide="ignore", invalid="ignore"):
+        reference_score = objective_fn(values, values)
+    if not np.isfinite(reference_score):
+        raise ValueError(f"Cannot evaluate {objective} on the post-warm-up observations.")
+    return values
+
+
 def calibrate(
     precip: pd.Series | CemaNeige,
     pet: pd.Series,
@@ -654,18 +677,20 @@ def calibrate(
     bounds = dict(GR_MODEL_PARAM_BOUNDS[model])
     order = list(bounds)
     n_gr_params = len(order)
-    if model != "gr4j" and (
-        not isinstance(warmup_days, (int, np.integer)) or not 0 <= warmup_days < len(observed)
+    if isinstance(precip, CemaNeige) and (
+        not precip.index.equals(pet.index) or not precip.index.equals(observed.index)
+    ):
+        raise ValueError("CemaNeige, PET and observed discharge must cover the same dates.")
+    if (
+        isinstance(warmup_days, (bool, np.bool_))
+        or not isinstance(warmup_days, (int, np.integer))
+        or not 0 <= warmup_days < len(observed)
     ):
         raise ValueError("Calibration warm-up must leave observations to evaluate.")
     if isinstance(precip, CemaNeige):
-        if not precip.index.equals(pet.index) or not precip.index.equals(observed.index):
-            raise ValueError("CemaNeige, PET and observed discharge must cover the same dates.")
         if not np.isfinite(pet.to_numpy(dtype=float)).all() or (pet < 0).any():
             raise ValueError("Daily PET must be finite and non-negative.")
-        snow_observed = observed.iloc[warmup_days:]
-        if model != "gr4j":
-            snow_observed = snow_observed.to_numpy(dtype=float, na_value=np.nan)
+        snow_observed = observed.iloc[warmup_days:].to_numpy(dtype=float, na_value=np.nan)
         if not 0 <= warmup_days < len(observed) or not np.isfinite(snow_observed).any():
             raise ValueError("CemaNeige calibration requires observations after the warm-up period.")
         bounds.update({"CTG": (0.0, 1.0), "Kf": (0.0, 10.0)})
@@ -712,18 +737,7 @@ def calibrate(
     else:
         search_bounds = bounds_list
 
-    obs_eval = observed.values[warmup_days:]
-    if model != "gr4j":
-        obs_eval = observed.iloc[warmup_days:].to_numpy(dtype=float, na_value=np.nan)
-        finite_observations = obs_eval[np.isfinite(obs_eval)]
-        # Check equality before logarithms or means can manufacture a tiny
-        # nonzero variance from a constant observation record.
-        if len(finite_observations) < 2 or (finite_observations == finite_observations[0]).all():
-            raise ValueError(f"Cannot evaluate {objective} on the post-warm-up observations.")
-        with np.errstate(divide="ignore", invalid="ignore"):
-            reference_score = objective_fn(obs_eval, obs_eval)
-        if not np.isfinite(reference_score):
-            raise ValueError(f"Cannot evaluate {objective} on the post-warm-up observations.")
+    obs_eval = _calibration_observations(observed, warmup_days, objective, objective_fn)
 
     def simulate(x: np.ndarray) -> pd.Series:
         physical = decode(x)
@@ -761,7 +775,7 @@ def calibrate(
         tol=1e-6,
     )
     best_simulated = simulate(opt_result.x)
-    if model != "gr4j" and not np.isfinite(objective_fn(obs_eval, best_simulated.values[warmup_days:])):
+    if not np.isfinite(objective_fn(obs_eval, best_simulated.values[warmup_days:])):
         raise ValueError(f"No finite {objective} score found within the {model} calibration bounds.")
 
     best_params = dict(zip(order, (float(v) for v in decode(opt_result.x)), strict=True))
@@ -893,21 +907,13 @@ def calibrate_snow(
                 raise ValueError("Snow calibration forcing must be finite.")
         if (precip < 0).any() or (pet < 0).any():
             raise ValueError("Snow calibration precipitation and PET must be non-negative.")
-        obs_eval = observed.iloc[warmup_days:].to_numpy(dtype=float, na_value=np.nan)
-        finite_observations = obs_eval[np.isfinite(obs_eval)]
-        if len(finite_observations) < 2 or (finite_observations == finite_observations[0]).all():
-            raise ValueError(f"Cannot evaluate {objective} on the post-warm-up observations.")
-        with np.errstate(divide="ignore", invalid="ignore"):
-            reference_score = objective_fn(obs_eval, obs_eval)
-        if not np.isfinite(reference_score):
-            raise ValueError(f"Cannot evaluate {objective} on the post-warm-up observations.")
         search_bounds = [
             (_gr_to_calibration_space(name, low, model), _gr_to_calibration_space(name, high, model))
             for name, (low, high) in zip(order, bounds_list, strict=True)
         ]
     else:
         search_bounds = bounds_list
-        obs_eval = observed.values[warmup_days:]
+    obs_eval = _calibration_observations(observed, warmup_days, objective, objective_fn)
 
     def decode(x: np.ndarray) -> list[float]:
         if model == "gr4j":
@@ -924,14 +930,13 @@ def calibrate_snow(
 
     def neg_objective(x: np.ndarray) -> float:
         score = objective_fn(obs_eval, run(x).values[warmup_days:])
-        invalid = np.isnan(score) if model == "gr4j" else not np.isfinite(score)
-        return 1e6 if invalid else -score
+        return 1e6 if not np.isfinite(score) else -score
 
     opt = differential_evolution(
         neg_objective, bounds=search_bounds, seed=seed, maxiter=maxiter, polish=False, tol=1e-6
     )
     best_simulated = run(opt.x)
-    if model != "gr4j" and not np.isfinite(objective_fn(obs_eval, best_simulated.values[warmup_days:])):
+    if not np.isfinite(objective_fn(obs_eval, best_simulated.values[warmup_days:])):
         raise ValueError(f"No finite {objective} score found within the {model} snow calibration bounds.")
     best = dict(zip(order, decode(opt.x), strict=True))
     return CalibrationResult(

@@ -124,10 +124,16 @@ fitted_model = GR6J(**{name.lower(): value for name, value in fit.params.items()
 
 Supply forcing that includes both spin-up and evaluation days. Spin-up days are
 simulated and returned but excluded from the objective; the input must leave
-evaluation days after the chosen spin-up. Missing observations are
-excluded in pairs by the metric; GR5J/GR6J also accept pandas nullable values. Forcing must
-remain finite, non-negative and consecutive. New-model calibration rejects an
-undefined objective, such as NSE on a constant evaluation record.
+evaluation days after the chosen spin-up. Missing observations, including pandas
+nullable values, are excluded in pairs for all three models. Forcing must remain
+finite, non-negative and consecutive. Both `calibrate()` and `calibrate_snow()`
+reject an undefined objective before fitting, including constant observations or
+flows that become constant after the log offset. At least two finite observations
+must remain after spin-up. They also reject a fitted result whose score is undefined.
+
+Shared NSE/log-NSE return NaN for a constant observation domain. KGE also returns
+NaN for a constant simulation, whose correlation is undefined. Small but
+resolvable variation is retained; no approximate constant-flow tolerance is used.
 
 GR5J/GR6J use the default search domain from
 [airGR 1.7.9 CreateCalibOptions](https://github.com/cran/airGR/blob/1.7.9/R/CreateCalibOptions.R#L95-L98),
