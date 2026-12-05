@@ -81,7 +81,7 @@ const TOOL_LABEL = {
   change_points: "Test the record for change",
   nonstationary_flood: "Fit a flood model with a trend",
   pot_flood: "Peaks over threshold",
-  catchment_model: "Calibrate a catchment model (GR4J)",
+  catchment_model: "Calibrate a catchment model",
   climate_projection: "CMIP6 climate projections",
   regional_flood: "Pool the region's gauges",
   compare_gauges: "Compare the gauges",

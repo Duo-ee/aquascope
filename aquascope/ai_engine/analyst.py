@@ -181,12 +181,15 @@ def _advanced_specs(num: dict[str, str]) -> list[ToolSpec]:
         ),
         ToolSpec(
             "catchment_model",
-            "Calibrate GR4J (with a degree-day snow store where it snows) on a gauge's flow and ERA5 rainfall and "
+            "Calibrate GR4J, GR5J or GR6J (hydro_model; default gr4j, with a snow store where it snows) "
+            "on a gauge's flow and ERA5 rainfall and "
             "evaporation, validate it on years it never saw (KGE, NSE, a 90% band scored by coverage), and run "
             "what-if scenarios [{label, dp_pct, dpet_pct, dt_c}] for the change in mean, low (Q95) and high flow. "
             "Needs area_km2 (the catchment step's sub_basin.up_area). Returns params for climate_projection.",
             {"type": "object", "properties": {**station, "lat": num, "lon": num, "area_km2": num,
                                               "years": {"type": "integer"},
+                                              "hydro_model": {"type": "string", "enum": ["gr4j", "gr5j", "gr6j"],
+                                                              "default": "gr4j"},
                                               "scenarios": {"type": "array", "items": {"type": "object"}},
                                               "snow": {"type": "string", "enum": ["auto", "true", "false"]}},
              "required": ["source", "station_id", "lat", "lon", "area_km2"]},
@@ -199,11 +202,14 @@ def _advanced_specs(num: dict[str, str]) -> list[ToolSpec]:
             "How the climate at a point changes in seven CMIP6 HighResMIP models (Open-Meteo, 1985-2014 against "
             "2020-2049 by default): rainfall, evaporation, temperature and the return_period wettest day, per model "
             "and as an ensemble with its spread. With params and area_km2 from a catchment_model step (and its "
-            "pet_climatology), each model also drives the calibrated GR4J: change in mean flow, low flow, flood.",
+            "pet_climatology), each model also drives the selected calibrated GR4J/GR5J/GR6J: "
+            "change in mean flow, low flow, flood. Use the same hydro_model as the calibration.",
             {"type": "object", "properties": {"lat": num, "lon": num, "params": {"type": "object"}, "area_km2": num,
                                               "baseline": {"type": "array", "items": {"type": "integer"}},
                                               "future": {"type": "array", "items": {"type": "integer"}},
                                               "return_period": num,
+                                              "hydro_model": {"type": "string", "enum": ["gr4j", "gr5j", "gr6j"],
+                                                              "default": "gr4j"},
                                               "pet_climatology": {"type": "array", "items": num}},
              "required": ["lat", "lon"]},
             adv.climate_projection,
@@ -532,7 +538,9 @@ def _tool_specs() -> list[ToolSpec]:
             "wqi (CCME WQI 1.0 against WHO drinking-water, FAO 29 irrigation or CCME aquatic-life guidelines, "
             "plus the NSF WQI; params use, variant), iwqi (FAO 29 irrigation suitability), flow_duration, "
             "baseflow, recession, flood_frequency, signatures, return_periods, spei (precipitation with a "
-            "pet_column or temperature_column + latitude), sgi_drought, recharge, aquifer_drawdown. params "
+            "pet_column or temperature_column + latitude), sgi_drought, recharge, aquifer_drawdown, "
+            "rainfall_runoff (daily precip/PET and optional observed runoff in mm/day; hydro_model gr4j/gr5j/gr6j; "
+            "supply physical params or calibrate=True and observed_column). params "
             "carries the analysis's own options.",
             {"type": "object", "properties": {"csv": {"type": "string"}, "analysis": {"type": "string"},
                                               "params": {"type": "object"}},

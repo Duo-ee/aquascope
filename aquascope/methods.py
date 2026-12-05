@@ -359,6 +359,42 @@ METHODS: dict[str, MethodPrecondition] = {
             sensitive_to=("regulation", "snow"),
         ),
         MethodPrecondition(
+            "gr5j_calibration",
+            "GR5J rainfall-runoff calibration",
+            "discharge",
+            min_years=5,
+            marginal_years=3,
+            resolution="daily",
+            max_area_km2=10_000,
+            needs=("forcing",),
+            tool="catchment_model",
+            problems=("climate_change", "catchment_response", "supply_reliability", "ungauged_flow"),
+            citation="Pushpalatha et al. (2011), doi:10.1016/j.jhydrol.2011.09.034; "
+                     "Klemeš (1986) split-sample test",
+            note="Daily precipitation and PET with observed runoff for calibration, followed by independent "
+                 "validation. The exchange threshold adds flexibility for low flows; skill must be measured.",
+            assumes=("stationarity",),
+            sensitive_to=("regulation", "snow"),
+        ),
+        MethodPrecondition(
+            "gr6j_calibration",
+            "GR6J rainfall-runoff calibration",
+            "discharge",
+            min_years=5,
+            marginal_years=3,
+            resolution="daily",
+            max_area_km2=10_000,
+            needs=("forcing",),
+            tool="catchment_model",
+            problems=("climate_change", "catchment_response", "supply_reliability", "ungauged_flow"),
+            citation="Pushpalatha et al. (2011), doi:10.1016/j.jhydrol.2011.09.034; "
+                     "Klemeš (1986) split-sample test",
+            note="Daily precipitation and PET with observed runoff for calibration, followed by independent "
+                 "validation. The exponential routing store adds low-flow flexibility; skill must be measured.",
+            assumes=("stationarity",),
+            sensitive_to=("regulation", "snow"),
+        ),
+        MethodPrecondition(
             "change_point_test",
             "Change-point and trend tests (Pettitt, PELT, Mann-Kendall)",
             None,

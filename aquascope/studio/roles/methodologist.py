@@ -342,15 +342,21 @@ def _fix_methods(steps: list[dict[str, Any]], kind: str | None) -> list[str]:
         entry = catalogue.get(str(step.get("tool") or ""))
         if entry is None:
             continue
-        fits = method in METHODS and (not entry.methods or method in entry.methods)
+        selected = catalogue.gr_calibration_method(step)
+        fits = (method in METHODS and (not entry.methods or method in entry.methods)
+                and (selected is None or method == selected))
         if fits:
             continue
-        replacement = next((m for m in entry.methods if m in METHODS and (not kind or kind in METHODS[m].problems)),
-                           None)
+        replacement = selected if selected in METHODS else next(
+            (m for m in entry.methods if m in METHODS and (not kind or kind in METHODS[m].problems)), None)
         if replacement:
             step["method"] = replacement
-            notes.append(f"step {step.get('id')}: method {method!r} is not one {entry.id} applies; "
-                         f"{replacement!r} stands in")
+            if selected is not None:
+                notes.append(f"step {step.get('id')}: method {method!r} does not match the selected "
+                             f"hydro_model; {replacement!r} stands in")
+            else:
+                notes.append(f"step {step.get('id')}: method {method!r} is not one {entry.id} applies; "
+                             f"{replacement!r} stands in")
         else:
             step.pop("method", None)
             notes.append(f"step {step.get('id')}: method {method!r} is not one {entry.id} applies; dropped")

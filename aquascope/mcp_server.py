@@ -673,9 +673,18 @@ def watch_digest(items: list[Any], since: str | None = None, thresholds: dict[st
 
 def describe_methods() -> dict[str, Any]:
     """What each analysis computes and the reference to cite."""
-    from aquascope.explore import METHODS, MIN_YEARS_FOR_FFA, RETURN_PERIODS
+    from dataclasses import asdict
 
-    return {"return_periods": RETURN_PERIODS, "min_years_for_ffa": MIN_YEARS_FOR_FFA, "methods": METHODS}
+    from aquascope.explore import METHODS, MIN_YEARS_FOR_FFA, RETURN_PERIODS
+    from aquascope.methods import METHODS as PRECONDITIONS
+
+    gr_methods = [f"{name}_calibration" for name in ("gr4j", "gr5j", "gr6j")]
+    methods = dict(METHODS)
+    for key in gr_methods:
+        method = PRECONDITIONS[key]
+        methods[key] = {"name": method.label, "text": method.note or "", "citation": method.citation or ""}
+    return {"return_periods": RETURN_PERIODS, "min_years_for_ffa": MIN_YEARS_FOR_FFA, "methods": methods,
+            "preconditions": {key: asdict(PRECONDITIONS[key]) for key in gr_methods}}
 
 
 def dated_layers(live: bool = False) -> dict[str, Any]:
@@ -1427,7 +1436,9 @@ def analyse_table(
     CCME aquatic-life guidelines, plus the NSF WQI; params use, variant,
     guidelines), iwqi (FAO 29 irrigation suitability), flow_duration, baseflow,
     recession, flood_frequency, signatures, return_periods, sgi_drought,
-    recharge, aquifer_drawdown.
+    recharge, aquifer_drawdown, rainfall_runoff (daily date/precip/PET columns,
+    hydro_model gr4j/gr5j/gr6j; physical params, or calibrate=True with an
+    observed_column in mm/day).
 
     Pass the data as CSV text (a header row and one row per observation) and the
     parameters of the analysis as a dict, for example

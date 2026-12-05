@@ -276,7 +276,8 @@ _ANNOTATIONS: dict[str, dict[str, Any]] = {
         "gates": [{"check": "min_years", "path": "n_years"}, {"check": "min_samples", "path": "n_peaks"}],
     },
     "catchment_model": {
-        "kind": "station", "yields": ["model", "skill", "scenarios", "params"], "methods": ["gr4j_calibration"],
+        "kind": "station", "yields": ["model", "skill", "scenarios", "params"],
+        "methods": ["gr4j_calibration", "gr5j_calibration", "gr6j_calibration"],
         "tables": ["model_skill", "scenarios"], "figures": ["model_fit", "scenario_bars"],
         "gates": [{"check": "kge_min", "path": "validation.kge"}, {"check": "max_area_km2", "path": "area_km2"}],
     },
@@ -478,6 +479,19 @@ def figure_kinds() -> list[str]:
 # ── validation of a model-written step ─────────────────────────────────────
 
 
+def gr_calibration_method(step: dict[str, Any]) -> str | None:
+    """The catchment step's statically selected method; result references stay unresolved."""
+    if step.get("tool") != "catchment_model":
+        return None
+    args = step.get("arguments") or {}
+    if not isinstance(args, dict):
+        return None
+    model = args.get("hydro_model", "gr4j")
+    if not isinstance(model, str) or "{{" in model:
+        return None
+    return f"{model}_calibration" if model in {"gr4j", "gr5j", "gr6j"} else None
+
+
 def repair_gate_path(gate: dict[str, Any], entry: Entry) -> bool:
     """A model-written gate often guesses a payload path the tool does not have (``donors`` where the payload
     says ``k``, ``catchment.area`` where it says ``sub_basin.up_area``). When the catalogue knows the path this
@@ -595,6 +609,9 @@ def validate_step(step: dict[str, Any], *, known_ids: set[str] | None = None,
             errors.append(f"step {sid}: method {method!r} is not in the registry")
         elif entry.methods and method not in entry.methods:
             errors.append(f"step {sid}: {tool} does not apply method {method!r} (it applies {entry.methods})")
+        elif (selected := gr_calibration_method(step)) is not None and method != selected:
+            errors.append(f"step {sid}: {tool} hydro_model={args.get('hydro_model', 'gr4j')!r} "
+                          f"requires method {selected!r}, not {method!r}")
         elif sufficiency:
             row = next((r for r in sufficiency if r.get("method") == method), None)
             status = (row or {}).get("status")

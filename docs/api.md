@@ -152,6 +152,55 @@ of `precip`, and `CTG`/`Kf` are calibrated after the selected GR parameters.
 These two snow parameters retain their existing physical search bounds. Validate
 a fit on independent observations before drawing conclusions about a catchment.
 
+### Daily tables in Workbench, CLI and MCP
+
+The `rainfall_runoff` Workbench analysis runs the same models on a local daily
+table. Supply `date`, `precip` and `pet` columns, or select the columns by name.
+Precipitation, PET and observed runoff must be in **mm/day**; a gauge record in
+m3/s needs conversion using the catchment area first. Dates and forcing are
+validated without dropping days or filling missing rainfall.
+
+For simulation, pass a complete physical parameter set:
+
+```bash
+aquascope hydro --analysis rainfall-runoff --file daily.csv --hydro-model gr6j --params '{"X1":280,"X2":0.4,"X3":85,"X4":2.2,"X5":0.35,"X6":4.5}'
+```
+
+For calibration, add the observed runoff column and choose the fit mode instead
+of passing parameters:
+
+```bash
+aquascope hydro --analysis rainfall-runoff --file daily.csv --hydro-model gr6j --calibrate --observed-column observed --objective log_nse --warmup-days 365 --maxiter 25
+```
+
+The calibration example needs more than 365 days of forcing. This offline tool
+defaults to **zero** warm-up days; choose an appropriate spin-up explicitly.
+Its fit scores describe the supplied record, rather than an independent
+validation period. Results are JSON with the selected `hydro_model`, physical
+parameters, units, flow and store trajectories, and any fit scores. Use `-o` to
+write the result to a file. Omitting `--hydro-model` retains GR4J.
+
+In Python, call `workbench.run("rainfall_runoff", frame, hydro_model="gr6j", params=physical_params)`
+with your parameter dictionary, or invoke MCP's `analyse_table` with
+`analysis="rainfall_runoff"` and those options in its `params` object.
+`list_analyses` and `describe_methods` expose the analysis and model references.
+
+### Catchment studies and climate projections
+
+Setting `hydro_model` to `"gr5j"` or `"gr6j"` on `advanced.catchment_model` selects the same
+model for calibration, independent split-sample validation, scenario runs,
+parameter reuse and behavioural uncertainty members. The existing simple
+degree-day snow store can be fitted alongside either new model; DDF/T0 belong
+to that snow formulation. The CemaNeige CTG/Kf parameter set cannot be reused as
+if it were a degree-day snow calibration.
+
+Pass the returned `hydro_model` with `params` to `advanced.climate_projection`
+or a later `catchment_model` call. A mismatched model/parameter set is rejected
+rather than silently discarding X5/X6. Climate forcing with missing days or
+non-finite values produces a structured error for the new models. MCP and the
+Analyst's catchment/projection tools accept the same model selection. GR4J
+remains the default for existing studies.
+
 ---
 
 ## Agricultural water management

@@ -108,16 +108,33 @@ _REFS = {
         "citation": "Lang, M., Ouarda, T. B. M. J., & Bobée, B. (1999). Towards operational guidelines for over-"
         "threshold modeling. J. Hydrol., 225, 103-117.",
     },
+    "gr5j": {
+        "name": "GR5J rainfall-runoff model",
+        "text": "Five-parameter daily lumped model with a groundwater exchange threshold; calibrated by "
+                "differential evolution on the selected objective.",
+        "citation": "Pushpalatha, R., et al. (2011). A downward structural sensitivity analysis of hydrological "
+                    "models to improve low-flow simulation. J. Hydrol., 411, 66-76. "
+                    "doi:10.1016/j.jhydrol.2011.09.034.",
+    },
+    "gr6j": {
+        "name": "GR6J rainfall-runoff model",
+        "text": "Six-parameter daily lumped model with a signed exponential routing store; calibrated by "
+                "differential evolution on the selected objective.",
+        "citation": "Pushpalatha, R., et al. (2011). A downward structural sensitivity analysis of hydrological "
+                    "models to improve low-flow simulation. J. Hydrol., 411, 66-76. "
+                    "doi:10.1016/j.jhydrol.2011.09.034.",
+    },
     "gr4j": {
         "name": "GR4J rainfall-runoff model",
-        "text": "Four-parameter daily lumped conceptual model, calibrated by differential evolution on KGE.",
+        "text": "Four-parameter daily lumped conceptual model, calibrated by differential evolution on the "
+                "selected objective.",
         "citation": "Perrin, C., Michel, C., & Andréassian, V. (2003). Improvement of a parsimonious model for "
         "streamflow simulation. J. Hydrol., 279, 275-289.",
     },
     "degree_day": {
         "name": "Degree-day snow store",
         "text": "Precipitation split into rain and snow around a threshold temperature; the pack melts in proportion "
-        "to degrees above it. Two parameters, calibrated with GR4J's four.",
+        "to degrees above it. Two snow parameters, calibrated alongside the selected rainfall-runoff model.",
         "citation": "Hock, R. (2003). Temperature index melt modelling in mountain areas. J. Hydrol., 282, 104-115.",
     },
     "oudin": {
@@ -670,21 +687,37 @@ def _kge_on(o: pd.Series, s: pd.Series) -> float | None:
 def _behavioural_ranges(members: int, best: dict[str, float], use_snow: bool, kge_valid: float | None,
                         runs: list[dict[str, Any]], plan: list[tuple[Any, ...]], rp: float | None, *,
                         simulate: Any, score: Any, valid_span: tuple[int, int], stats: Any,
-                        scenario_stats: Any, seed: int = 42) -> dict[str, Any]:
+                        scenario_stats: Any, seed: int = 42, hydro_model: str = "gr4j") -> dict[str, Any]:
     """The range of each scenario's changes over the parameter sets that do as well on the validation years.
 
     Adds ``range`` (``{key: [low, high]}``) to each run in place and returns what was done: how many sets were
     tried and kept, and the rule.
     """
-    from aquascope.models.rainfall_runoff import GR4J_PARAM_BOUNDS, SNOW_PARAM_BOUNDS
+    from aquascope.models.rainfall_runoff import (
+        GR_MODEL_PARAM_BOUNDS,
+        SNOW_PARAM_BOUNDS,
+        _gr_from_calibration_space,
+        _gr_to_calibration_space,
+    )
 
-    bounds = {**GR4J_PARAM_BOUNDS, **(SNOW_PARAM_BOUNDS if use_snow else {})}
+    bounds = {**GR_MODEL_PARAM_BOUNDS[hydro_model], **(SNOW_PARAM_BOUNDS if use_snow else {})}
     rng = np.random.default_rng(seed)
     floor = (kge_valid - BEHAVIOURAL_KGE) if kge_valid is not None else None
     kept: list[dict[str, float]] = [dict(best)]
     for _ in range(max(0, members - 1)):
-        p = {k: float(np.clip(best[k] + rng.normal(0.0, MEMBER_SPREAD * (hi - lo)), lo, hi))
-             for k, (lo, hi) in bounds.items() if k in best}
+        p = {}
+        for key, (low, high) in bounds.items():
+            if key not in best:
+                continue
+            if hydro_model == "gr4j":
+                value = np.clip(best[key] + rng.normal(0.0, MEMBER_SPREAD * (high - low)), low, high)
+            else:
+                lo = _gr_to_calibration_space(key, low, hydro_model)
+                hi = _gr_to_calibration_space(key, high, hydro_model)
+                centre = _gr_to_calibration_space(key, best[key], hydro_model)
+                sample = float(np.clip(centre + rng.normal(0.0, MEMBER_SPREAD * (hi - lo)), lo, hi))
+                value = np.clip(_gr_from_calibration_space(key, sample, hydro_model), low, high)
+            p[key] = float(value)
         k = score(*valid_span, simulate(p))
         if floor is not None and k is not None and k >= floor:
             kept.append(p)
@@ -710,9 +743,11 @@ def _behavioural_ranges(members: int, best: dict[str, float], use_snow: bool, kg
             else:
                 span[key] = [_clean(float(v.min())), _clean(float(v.max()))]
         r["range"] = span
+    space = "" if hydro_model == "gr4j" else "transformed "
     return {"tried": int(members), "kept": len(kept), "spread": MEMBER_SPREAD, "kge_tolerance": BEHAVIOURAL_KGE,
             "rule": (f"{members} parameter sets around the calibrated one ({MEMBER_SPREAD:.0%} of each bound's "
-                     f"width), kept when the validation KGE is within {BEHAVIOURAL_KGE} of the calibrated set's; "
+                     f"{space}width), kept when the validation KGE is within {BEHAVIOURAL_KGE} "
+                     "of the calibrated set's; "
                      "each range is the 5th to 95th percentile of the change across the kept sets (the extremes "
                      "when fewer than ten)."),
             "note": None if len(kept) >= 5 else
@@ -720,16 +755,31 @@ def _behavioural_ranges(members: int, best: dict[str, float], use_snow: bool, kg
             "the range is narrow because few were kept, not because the change is certain."}
 
 
-def _given_params(params: Any) -> dict[str, float] | None:
-    """Parameters handed back from an earlier answer, checked: X1-X4 (and DDF and T0 together), finite."""
+def _given_params(params: Any, hydro_model: str = "gr4j") -> dict[str, float] | None:
+    """A complete physical parameter set for the selected model and optional degree-day snow."""
+    from aquascope.models.rainfall_runoff import GR_MODEL_PARAM_BOUNDS
+
     if not isinstance(params, dict):
         return None
-    keys = ["X1", "X2", "X3", "X4"] + (["DDF", "T0"] if "DDF" in params or "T0" in params else [])
+    if hydro_model not in GR_MODEL_PARAM_BOUNDS:
+        return None
+    params = {str(key).upper(): value for key, value in params.items()}
+    gr_keys = list(GR_MODEL_PARAM_BOUNDS[hydro_model])
+    # Never silently drop another GR model's parameters or a different snow formulation.
+    if (set(params) & {"X1", "X2", "X3", "X4", "X5", "X6"}) - set(gr_keys) or {"CTG", "KF"} & set(params):
+        return None
+    keys = gr_keys + (["DDF", "T0"] if "DDF" in params or "T0" in params else [])
     try:
         out = {k: float(params[k]) for k in keys}
     except (KeyError, TypeError, ValueError):
         return None
-    return out if all(math.isfinite(v) for v in out.values()) else None
+    if not all(math.isfinite(v) for v in out.values()):
+        return None
+    if any(out[k] <= 0 for k in ("X1", "X3", "X4", "X6") if k in out):
+        return None
+    if "DDF" in out and out["DDF"] < 0:
+        return None
+    return out
 
 
 def _default_scenarios() -> list[dict[str, Any]]:
@@ -755,8 +805,13 @@ def catchment_model(
     flood_rp: float | None = None,
     members: int = 0,
     params: dict[str, float] | None = None,
+    hydro_model: str = "gr4j",
 ) -> dict[str, Any]:
-    """GR4J calibrated on the gauge, validated on years it never saw, then run under "what if" changes.
+    """A daily GR model calibrated on the gauge, validated, then run under "what if" changes.
+
+    ``hydro_model`` chooses ``"gr4j"`` (default), ``"gr5j"`` or ``"gr6j"``.
+    Reuse the same selection with returned ``params`` in later scenarios or
+    ``climate_projection``; parameter sets from different models are rejected.
 
     The flow (m3/s) is turned into depth over ``area_km2`` (mm/day) and the
     forcing is ERA5 precipitation and FAO-56 reference evapotranspiration for
@@ -784,11 +839,13 @@ def catchment_model(
     :data:`BEHAVIOURAL_KGE` of the calibrated set's on the years it never saw,
     each run with and without the scenario; the range is the spread of the
     change across the kept sets (5th to 95th percentile from ten, else the
-    extremes). A fixed seed makes it the same every run. ``params`` (the
+    extremes). GR5J/GR6J members use their calibration transforms; the GR4J
+    and snow-parameter perturbations retain their physical coordinates.
+    A fixed seed makes it the same every run. ``params`` (the
     ``params`` of an earlier answer for the same record) skips the
     calibration and repeats only the runs, so a second scenario is quick.
 
-    ``snow`` puts a degree-day snow store in front of GR4J (two more
+    ``snow`` puts a degree-day snow store in front of the selected model (two more
     calibrated parameters, :func:`aquascope.models.rainfall_runoff.degree_day_snow`).
     ``"auto"`` (the default) turns it on when at least
     :data:`SNOW_FRACTION` of the precipitation falls on days below 0 degrees C;
@@ -796,22 +853,38 @@ def catchment_model(
     """
     from aquascope.analysis import metrics
     from aquascope.models.rainfall_runoff import (
-        GR4J,
+        GR_MODEL_CLASSES,
+        GR_MODEL_PARAM_BOUNDS,
+        CalibrationResult,
         calibrate,
         calibrate_snow,
         degree_day_snow,
         residual_quantile_bands,
     )
 
+    if hydro_model not in GR_MODEL_CLASSES:
+        return {"error": f"Unknown hydro_model {hydro_model!r}; choose gr4j, gr5j or gr6j."}
+    model_class = GR_MODEL_CLASSES[hydro_model]
+    gr_keys = list(GR_MODEL_PARAM_BOUNDS[hydro_model])
+    model_name = hydro_model.upper()
     out: dict[str, Any] = {"source": source, "station_id": station_id, "latitude": _clean(float(lat)),
                            "longitude": _clean(float(lon)), "notes": [],
-                           "methods": _m("gr4j", "kge", "split_sample", "era5")}
+                           "hydro_model": hydro_model,
+                           "methods": _m(hydro_model, "kge", "split_sample", "era5")}
+    given = _given_params(params, hydro_model)
+    if params is not None and given is None and (
+        hydro_model != "gr4j" or isinstance(params, dict) and
+        {"X5", "X6", "CTG", "KF"} & {str(key).upper() for key in params}
+    ):
+        out["error"] = f"Parameters do not match {model_name}; pass its complete parameter set and hydro_model."
+        return out
     try:
         area = float(area_km2) if area_km2 is not None else None
     except (TypeError, ValueError):
         area = None
     if not area or area <= 0:
-        out["error"] = ("the catchment area is needed to turn the gauge's flow into a depth for GR4J; pass area_km2 "
+        out["error"] = (f"the catchment area is needed to turn the gauge's flow into a depth for {model_name}; "
+                        "pass area_km2 "
                         "(the describe_catchment step's sub_basin.up_area)")
         return out
     out["area_km2"] = _clean(area)
@@ -824,14 +897,15 @@ def catchment_model(
     out.update({k: meta[k] for k in ("unit", "note")})
     if source == GEOGLOWS_SOURCE:
         out["calibrated_on"] = "modelled"
-        out["notes"].append("Calibrated on GEOGLOWS v2 simulated flow for the reach, not on a gauge: GR4J here "
+        out["notes"].append(f"Calibrated on GEOGLOWS v2 simulated flow for the reach, not on a gauge: {model_name} "
+                            "here "
                             "emulates that model, and its skill says how well, not how true either is.")
     era5_start = date(1941, 1, 1)
     end = min(daily.dropna().index.max().date(), datetime.now(timezone.utc).date() - timedelta(days=10))
     start = max(daily.dropna().index.min().date(), era5_start, end - timedelta(days=int(years * 365.25)))
     fstart = start - timedelta(days=int(warmup_days))
     if (end - start).days < 5 * 365:
-        out["error"] = f"{(end - start).days / 365.25:.1f} years of flow overlap ERA5; GR4J needs at least 5"
+        out["error"] = f"{(end - start).days / 365.25:.1f} years of flow overlap ERA5; {model_name} needs at least 5"
         return out
     try:
         forcing = _forcing(lat, lon, fstart, end)
@@ -839,6 +913,11 @@ def catchment_model(
         out["error"] = f"ERA5 forcing unavailable: {exc}"
         return out
     forcing = forcing.dropna(subset=["p", "pet"])
+    if hydro_model != "gr4j" and (
+        forcing.empty or not forcing.index.equals(pd.date_range(forcing.index[0], periods=len(forcing), freq="D"))
+    ):
+        out["error"] = f"{model_name} needs consecutive daily forcing; ERA5 has missing days."
+        return out
     q_mm = (daily * 86.4 / area).reindex(forcing.index)
     n = len(forcing)
     wu = int((pd.Timestamp(start) - forcing.index[0]).days) if n else 0
@@ -851,32 +930,39 @@ def catchment_model(
     cold = forcing["t"] < 0.0
     snow_share = float(forcing.loc[cold, "p"].sum() / forcing["p"].sum()) if forcing["p"].sum() > 0 else 0.0
     use_snow = bool(snow) if not isinstance(snow, str) else snow_share >= SNOW_FRACTION
-    given = _given_params(params)
     if given is not None:
         use_snow = "DDF" in given   # the parameters say which model they belong to
     out["snow"] = {"used": use_snow, "share_below_freezing": _clean(snow_share), "rule": str(snow)}
     if use_snow:
         out["methods"] += _m("degree_day")
+    cal: CalibrationResult | SimpleNamespace
     if given is not None:
         # A previous calibration of this same record and forcing (the fit is seeded, so it is the same answer
         # again): only the runs are repeated. The skill below is recomputed from these parameters, not trusted.
         cal = SimpleNamespace(params=given)
         out["calibration_reused"] = True
-    elif use_snow:
-        cal = calibrate_snow(cal_p, cal_e, forcing["t"].iloc[:mid], cal_q, objective=objective, warmup_days=wu,
-                             maxiter=int(maxiter))
     else:
-        cal = calibrate(cal_p, cal_e, cal_q, objective=objective, warmup_days=wu, maxiter=int(maxiter))
-    model = GR4J(**{k.lower(): cal.params[k] for k in ("X1", "X2", "X3", "X4")})
+        try:
+            if use_snow:
+                cal = calibrate_snow(cal_p, cal_e, forcing["t"].iloc[:mid], cal_q,
+                                     objective=objective, warmup_days=wu,
+                                     maxiter=int(maxiter), model=hydro_model)
+            else:
+                cal = calibrate(cal_p, cal_e, cal_q, objective=objective, warmup_days=wu,
+                                maxiter=int(maxiter), model=hydro_model)
+        except ValueError as exc:
+            out["error"] = f"{model_name} calibration unavailable: {exc}"
+            return out
+    model = model_class(**{k.lower(): cal.params[k] for k in gr_keys})
 
     def run(p_scale: float = 1.0, e_scale: float = 1.0, dt: float = 0.0, params: dict[str, float] | None = None
             ) -> pd.Series:
-        m = model if params is None else GR4J(**{k.lower(): params[k] for k in ("X1", "X2", "X3", "X4")})
+        m = model if params is None else model_class(**{k.lower(): params[k] for k in gr_keys})
         p_in = forcing["p"] * p_scale
         if use_snow:
             pp = params if params is not None else cal.params
             p_in = degree_day_snow(p_in, forcing["t"] + dt, ddf=float(pp["DDF"]), t0=float(pp["T0"]))
-        return m.simulate(p_in, forcing["pet"] * e_scale, warmup_days=wu).streamflow
+        return m.simulate(p_in, forcing["pet"] * e_scale).streamflow
 
     sim = run()
     obs = q_mm
@@ -965,12 +1051,13 @@ def catchment_model(
             int(members), cal.params, use_snow, valid.get("kge"), runs, plan, rp,
             simulate=lambda params: run(params=params),
             score=lambda a, b, s_: _kge_on(obs.iloc[a:b], s_.iloc[a:b]), valid_span=(mid, n),
-            stats=lambda s_: _flow_stats(s_.iloc[wu:] * to_cms, rp), scenario_stats=scenario_stats)
+            stats=lambda s_: _flow_stats(s_.iloc[wu:] * to_cms, rp), scenario_stats=scenario_stats,
+            hydro_model=hydro_model)
     if any(r["dt_c"] and r["dpet_pct"] == r["dt_c"] * pet_pct_per_c for r in runs):
         out["notes"].append(f"A warming scenario raises reference evaporation by an assumed {pet_pct_per_c:g}% per "
                             "degree; pass dpet_pct to set it.")
     if area > LUMPED_MAX_AREA_KM2:
-        out["notes"].append(f"{area:,.0f} km2 is above GR4J's honest ceiling as a lumped model "
+        out["notes"].append(f"{area:,.0f} km2 is above {model_name}'s honest ceiling as a lumped model "
                             f"({LUMPED_MAX_AREA_KM2:,.0f} km2, #273): a poor fit is the structure, not the parameters.")
     kv = valid.get("kge")
     grade = "good" if kv is not None and kv >= 0.75 else "fair" if kv is not None and kv >= 0.5 else "poor"
@@ -978,7 +1065,8 @@ def catchment_model(
     out["notes"].append("The scenario changes apply to the whole daily series (the same weather, scaled); they show "
                         "the catchment's sensitivity, not a projection. Use climate_projection for model futures.")
     how = {"good": "well", "fair": "fairly well", "poor": "poorly"}[grade]
-    out["verdict"] = (f"GR4J{' with a snow store' if use_snow else ''} reproduces the flow {how} on years it was not "
+    out["verdict"] = (f"{model_name}{' with a snow store' if use_snow else ''} reproduces the flow {how} "
+                      "on years it was not "
                       "calibrated on (validation KGE "
                       f"{kv if kv is not None else float('nan'):.2f}, NSE {valid.get('nse') or float('nan'):.2f}).")
     if runs:
@@ -1121,26 +1209,42 @@ def climate_projection(
     return_period: float = 20.0,
     models: list[str] | None = None,
     pet_climatology: list[float] | None = None,
+    hydro_model: str = "gr4j",
 ) -> dict[str, Any]:
-    """How the climate at the point, and the flow when a calibrated GR4J is given, changes in seven CMIP6 models.
+    """Climate changes, and flow changes from a calibrated GR model, across CMIP6 models.
 
     Each model is compared with itself (``future`` against ``baseline``
     years), so its bias cancels (change factors). Reported per model and as an
     ensemble (median, range, how many models agree on the sign): annual
     rainfall, potential evaporation (Oudin, from each model's temperature),
     mean temperature and the ``return_period`` wettest day. With ``params``
-    (GR4J X1-X4, and DDF, T0 when the model has a snow store, from a
+    (the selected GR model's X1-X4/5/6, and DDF, T0 when it has a snow store, from a
     ``catchment_model`` step) and ``area_km2``, each model's rainfall and
     temperature also drive the calibrated model: the change in mean flow, low
     flow (Q95) and the ``return_period`` daily flood.
 
-    The evaporation GR4J sees is ``pet_climatology`` (the ERA5 reference
+    Pass the same ``hydro_model`` as the calibration: ``"gr4j"`` (default),
+    ``"gr5j"`` or ``"gr6j"``. Extra parameters from a different GR model or
+    from CemaNeige cannot be silently reused with the degree-day snow model.
+
+    The evaporation the runoff model sees is ``pet_climatology`` (the ERA5 reference
     evaporation by day of year it was calibrated on; the ``catchment_model``
     step returns it, else it is fetched) times each day's Oudin evaporation
     over the model's own baseline Oudin climatology: the magnitude the model
     was calibrated with, the change and the day-to-day variation the climate
     model gives.
     """
+    from aquascope.models.rainfall_runoff import GR_MODEL_CLASSES, GR_MODEL_PARAM_BOUNDS
+
+    if hydro_model not in GR_MODEL_CLASSES:
+        return {"error": f"Unknown hydro_model {hydro_model!r}; choose gr4j, gr5j or gr6j."}
+    model_name = hydro_model.upper()
+    given = _given_params(params, hydro_model)
+    if params and given is None and (
+        hydro_model != "gr4j" or isinstance(params, dict) and
+        {"X5", "X6", "CTG", "KF"} & {str(key).upper() for key in params}
+    ):
+        return {"error": f"Parameters do not match {model_name}; pass its complete parameter set and hydro_model."}
     b0, b1 = int(baseline[0]), int(baseline[1])
     f0, f1 = int(future[0]), int(future[1])
     if not (1951 <= b0 < b1 < f0 <= f1 <= 2049):
@@ -1148,7 +1252,8 @@ def climate_projection(
     use = tuple(m for m in (models or CMIP6_MODELS) if m in CMIP6_MODELS) or CMIP6_MODELS
     out: dict[str, Any] = {"latitude": _clean(float(lat)), "longitude": _clean(float(lon)),
                            "baseline": [b0, b1], "future": [f0, f1], "return_period": return_period, "notes": [],
-                           "methods": _m("cmip6_highresmip", "delta_change", "oudin")}
+                           "methods": _m("cmip6_highresmip", "delta_change", "oudin"),
+                           "hydro_model": hydro_model}
     try:
         frames = _cmip6(lat, lon, date(b0 - 1, 1, 1), date(f1, 12, 31), use)
     except Exception as exc:  # noqa: BLE001
@@ -1158,22 +1263,23 @@ def climate_projection(
     if len(frames) < MIN_MODELS:
         out["error"] = f"{len(frames)} CMIP6 models answered; an ensemble needs at least {MIN_MODELS}"
         return out
-    gr4j = None
+    runoff_model = None
     snow_p: dict[str, float] | None = None
     if params and area_km2:
-        from aquascope.models.rainfall_runoff import GR4J
-
         try:
-            gr4j = GR4J(**{str(k).lower(): float(v) for k, v in params.items() if str(k).upper() in
-                           ("X1", "X2", "X3", "X4")})
-            snow_p = ({"ddf": float(params["DDF"]), "t0": float(params["T0"])}
-                      if params.get("DDF") is not None and params.get("T0") is not None else None)
-            out["methods"] += _m("gr4j")
+            normalized = {str(key).upper(): value for key, value in params.items()}
+            gr_keys = GR_MODEL_PARAM_BOUNDS[hydro_model]
+            runoff_model = GR_MODEL_CLASSES[hydro_model](**{
+                key.lower(): float(value) for key, value in normalized.items() if key in gr_keys
+            })
+            snow_p = ({"ddf": float(normalized["DDF"]), "t0": float(normalized["T0"])}
+                      if normalized.get("DDF") is not None and normalized.get("T0") is not None else None)
+            out["methods"] += _m(hydro_model)
         except Exception as exc:  # noqa: BLE001
-            out["notes"].append(f"GR4J parameters not usable ({exc}); climate only.")
-            gr4j = None
+            out["notes"].append(f"{model_name} parameters not usable ({exc}); climate only.")
+            runoff_model = None
     clim: pd.Series | None = None
-    if gr4j is not None:
+    if runoff_model is not None:
         if pet_climatology and len(pet_climatology) >= 365:
             clim = pd.Series([float(v) if v is not None else np.nan for v in pet_climatology][:366],
                              index=range(1, len(pet_climatology[:366]) + 1))
@@ -1185,8 +1291,8 @@ def climate_projection(
                                         variables=("et0_fao_evapotranspiration",))
                 clim = era["et0_fao_evapotranspiration"].groupby(era.index.dayofyear).mean()
             except Exception as exc:  # noqa: BLE001
-                out["notes"].append(f"No evaporation climatology for GR4J ({exc}); climate only.")
-                gr4j = None
+                out["notes"].append(f"No evaporation climatology for {model_name} ({exc}); climate only.")
+                runoff_model = None
         if clim is not None:
             clim = clim.reindex(range(1, 367)).interpolate(limit_direction="both")
     rows = []
@@ -1202,19 +1308,31 @@ def climate_projection(
         qb = _gev_q(b["p"].groupby(b.index.year).max().to_numpy(dtype=float), return_period)
         qf = _gev_q(f["p"].groupby(f.index.year).max().to_numpy(dtype=float), return_period)
         row["wettest_day_change_pct"] = _pct(qf, qb)
-        if gr4j is not None and clim is not None:
+        if runoff_model is not None and clim is not None:
+            if hydro_model != "gr4j" and (
+                fr.empty or not fr.index.equals(pd.date_range(fr.index[0], periods=len(fr), freq="D"))
+                or not np.isfinite(fr["p"]).all() or (fr["p"] < 0).any()
+            ):
+                out["error"] = f"{model_name} needs consecutive finite daily precipitation; CMIP6 model {m} has gaps."
+                return out
             ff = fr.dropna(subset=["p"])
             doy = ff.index.dayofyear
             base_clim = b["pet_oudin"].groupby(b.index.dayofyear).mean().reindex(range(1, 367)).interpolate(
                 limit_direction="both")
             ratio = ff["pet_oudin"].to_numpy() / np.maximum(base_clim.reindex(doy).to_numpy(), 0.05)
             pet_in = pd.Series(clim.reindex(doy).to_numpy() * np.clip(ratio, 0.0, 5.0), index=ff.index)
+            if hydro_model != "gr4j" and (
+                not np.isfinite(pet_in).all() or (pet_in < 0).any()
+                or snow_p is not None and not np.isfinite(ff["t"]).all()
+            ):
+                out["error"] = f"{model_name} forcing is not finite and usable for CMIP6 model {m}."
+                return out
             p_in = ff["p"]
             if snow_p is not None:
                 from aquascope.models.rainfall_runoff import degree_day_snow
 
                 p_in = degree_day_snow(p_in, ff["t"], **snow_p)
-            sim = gr4j.simulate(p_in, pet_in, warmup_days=365).streamflow * float(area_km2) / 86.4
+            sim = runoff_model.simulate(p_in, pet_in).streamflow * float(area_km2) / 86.4
             sb, sf = _window(sim.to_frame("q"), b0, b1)["q"], _window(sim.to_frame("q"), f0, f1)["q"]
             row["mean_flow_change_pct"] = _pct(float(sf.mean()), float(sb.mean()))
             row["q95_change_pct"] = _pct(float(sf.quantile(0.05)), float(sb.quantile(0.05)))
@@ -1224,7 +1342,7 @@ def climate_projection(
         rows.append(_clean(row))
     out["models"] = rows
     keys = ["precip_change_pct", "pet_change_pct", "temp_change_c", "wettest_day_change_pct"]
-    if gr4j is not None:
+    if runoff_model is not None:
         keys += ["mean_flow_change_pct", "q95_change_pct", "flood_change_pct"]
     out["ensemble"] = {k: _ensemble([r.get(k) for r in rows]) for k in keys}
     out["notes"] += [
@@ -1236,8 +1354,9 @@ def climate_projection(
         "Evaporation change is Oudin's temperature-based formula on each model's temperature (Oudin et al. 2005); "
         "a change in radiation, humidity or wind is not in it.",
     ]
-    if gr4j is not None:
-        out["notes"].append("The flow changes hold the calibrated GR4J parameters fixed and use daily-mean flow; land "
+    if runoff_model is not None:
+        out["notes"].append(f"The flow changes hold the calibrated {model_name} parameters fixed "
+                            "and use daily-mean flow; land "
                             "use, abstraction and regulation are held as they were.")
     e = out["ensemble"]
 

@@ -47,6 +47,14 @@ same mark.
 
 ## Climate change and the river (`climate_change`)
 
+The existing playbook defaults to GR4J. A custom study can select
+`hydro_model: gr5j` or `hydro_model: gr6j` on `catchment_model`; pass the same
+selection and its returned `params` to `climate_projection`. The selection also
+applies to snow calibration, repeated scenarios and behavioural members. A
+parameter set from another model is rejected, so X5/X6 cannot silently disappear
+in a later step. GR5J/GR6J add low-flow flexibility; measure validation skill on
+the catchment rather than assuming either model is better everywhere.
+
 1. **`describe_catchment`** gives the upstream area, which turns flow into a
    depth the model can balance against rainfall.
 2. **`catchment_model`** calibrates GR4J on the first half of the last 20
@@ -79,7 +87,7 @@ What the numbers cannot say:
 
 ## What if the rain or the temperature changes? (`catchment_response`)
 
-The same calibrated, validated GR4J runs the observed days again with the
+The same calibrated, validated model (GR4J by default) runs the observed days again with the
 rainfall scaled and the air warmer. Warming raises reference evaporation by an
 assumed 3 % per degree and warms the snow store. The result is the change in
 mean flow, low flow, high flow and the median annual maximum, with the

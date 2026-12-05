@@ -82,8 +82,8 @@ CAPTIONS: dict[str, str] = {
     "change_tests": "Step-change (Pettitt), trend (Mann-Kendall, Sen) and segments (PELT) at {record}.",
     "nonstationary_table": "Stationary and nonstationary GEV return levels at {record} (first, last and horizon year).",
     "pot_table": "Peaks-over-threshold (GPD) and annual-maximum (GEV) return levels at {record}.",
-    "model_skill": "GR4J parameters and skill on the calibration and validation years at {record}.",
-    "scenarios": "What-if runs of the calibrated GR4J at {record}: change in mean, low and high flow.",
+    "model_skill": "{hydro_model} parameters and skill on the calibration and validation years at {record}.",
+    "scenarios": "What-if runs of the calibrated {hydro_model} at {record}: change in mean, low and high flow.",
     "landuse_runoff": "Screening estimates for the drawn area before and after the land-use change.",
     "reservoir_hydrograph": "Screening inflow and outflow at the dam during the simulated flood (m³/s).",
     "route_hydrograph": "Hourly modelled added flow at the start and end of the routed path (m³/s).",
@@ -802,7 +802,8 @@ def tables_for(step_id: str, tool: str, payload: dict[str, Any], *, names: list[
         if not table or not table[1]:
             continue
         columns, rows = table
-        caption = CAPTIONS.get(name, f"{name.replace('_', ' ')} for {{record}}.").format(record=record)
+        caption = CAPTIONS.get(name, f"{name.replace('_', ' ')} for {{record}}.").format(
+            record=record, hydro_model=str(payload.get("hydro_model") or "gr4j").upper())
         if name == "inundation_summary":
             from aquascope.studio.deliverables._payload import inundation_description
 

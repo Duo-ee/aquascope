@@ -7,6 +7,7 @@ All notable changes to AquaScope are documented here.
 
 ## [Unreleased]
 
+- Select GR4J/GR5J/GR6J in daily-table Workbench/CLI/MCP analyses and catchment/climate studies, including degree-day snow calibration and model-safe parameter reuse (#311).
 - Calibrate GR5J/GR6J, including CemaNeige forcing, with model-specific transformed search ranges while retaining GR4J as the default (#311).
 - Add daily GR6J rainfall-runoff simulation with an exponential store, signed exchange traces and an independent airGR reference (#311).
 - Add a daily GR5J simulator and compare its discharge and state traces with an independent airGR reference (#311).

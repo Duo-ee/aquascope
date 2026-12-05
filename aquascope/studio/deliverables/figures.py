@@ -1195,9 +1195,10 @@ def _model_fit(payload: dict[str, Any], unit: str | None, site: dict[str, Any] |
     if not mo.get("month"):
         return None
     x = _dates(mo["month"])
+    model_label = str(payload.get("hydro_model") or "gr4j").upper()
     fig, ax = _figure()
     ax.plot(x, _floats(mo.get("observed") or []), color=NEUTRAL, linewidth=1.2, label="observed")
-    ax.plot(x, _floats(mo.get("simulated") or []), color=PRIMARY, linewidth=1.2, label="GR4J")
+    ax.plot(x, _floats(mo.get("simulated") or []), color=PRIMARY, linewidth=1.2, label=model_label)
     val = payload.get("validation") or {}
     if val.get("start"):
         ax.axvspan(_dates([val["start"]])[0], _dates([val["end"]])[0], color=ACCENT, alpha=0.25,
@@ -1205,9 +1206,9 @@ def _model_fit(payload: dict[str, Any], unit: str | None, site: dict[str, Any] |
     ax.set_ylabel(_ylabel("monthly mean discharge", "m3/s"))
     ax.legend(loc="upper left")
     snow = " with a degree-day snow store" if (payload.get("snow") or {}).get("used") else ""
-    caption = (f"Monthly mean flow at {record_name(payload, site)}, observed and simulated by GR4J{snow} on ERA5 "
-               f"forcing; validation KGE {_fmt(val.get('kge'), 2)} and NSE {_fmt(val.get('nse'), 2)} on the shaded "
-               "years the model was not calibrated on.")
+    caption = (f"Monthly mean flow at {record_name(payload, site)}, observed and simulated by {model_label}{snow} "
+               f"on ERA5 forcing; validation KGE {_fmt(val.get('kge'), 2)} and NSE {_fmt(val.get('nse'), 2)} "
+               "on the shaded years the model was not calibrated on.")
     return fig, caption
 
 
@@ -1215,6 +1216,7 @@ def _scenario_bars(payload: dict[str, Any], unit: str | None, site: dict[str, An
     runs = payload.get("scenarios") or []
     if not runs:
         return None
+    model_label = str(payload.get("hydro_model") or "gr4j").upper()
     import numpy as np
 
     labels = [r.get("label") or "" for r in runs]
@@ -1230,8 +1232,8 @@ def _scenario_bars(payload: dict[str, Any], unit: str | None, site: dict[str, An
     ax.set_xlabel("Change against the model's own baseline (%)")
     ax.legend(loc="lower right")
     caption = (f"Change in mean flow, low flow and the median annual maximum at {record_name(payload, site)} when "
-               "the calibrated GR4J runs on scaled rainfall and evaporation (and a warmer snow store); a sensitivity, "
-               "not a projection.")
+               f"the calibrated {model_label} runs on scaled rainfall and evaporation (and a warmer snow store); "
+               "a sensitivity, not a projection.")
     return fig, caption
 
 
