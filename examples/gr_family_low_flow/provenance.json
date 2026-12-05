@@ -1,0 +1,13 @@
+{
+  "dataset": "airGR 1.7.9 X0310010, La Durance at Embrun",
+  "station_area_km2": 2282.76,
+  "source_url": "https://github.com/cran/airGR/blob/1.7.9/data/X0310010.rda",
+  "source_blob_sha": "41bc480971004b3b73f17fd6cc6b5b272758b003",
+  "source_sha256": "82c8ac40ec3effd5f4d16e68d96f660a57f3c7afa1518c93413687fb574a6b39",
+  "csv_sha256": "eb961734ffe1bf241ef57e584fb2f1532d740c4bfbd62d9798aeaf0aee311075",
+  "source_attribution": "airGR; EDF via Banque Hydro (flow); Meteo-France SAFRAN (forcing)",
+  "export": "UTC calendar dates; P,T,E,Qmm,Qls; Python rdata 1.1.0; 17 significant digits",
+  "raw_data_included": false,
+  "licence_note": "airGR software GPL-2; separate redistribution terms for the historical combined station file were not established.",
+  "units_check": "Qmm = Qls * 0.0864 / 2282.76, maximum absolute difference 1.78e-15 mm/day"
+}
