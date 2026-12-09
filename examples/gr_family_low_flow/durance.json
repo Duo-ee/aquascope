@@ -1,0 +1,293 @@
+{
+  "schema_version": 1,
+  "units": {
+    "P": "mm/day",
+    "E": "mm/day",
+    "Qmm": "mm/day",
+    "T": "degrees C"
+  },
+  "versions": {
+    "python": "3.10.11",
+    "numpy": "1.26.4",
+    "pandas": "2.3.3",
+    "scipy": "1.15.3"
+  },
+  "protocol": {
+    "forcing_start": "1999-09-01",
+    "forcing_end": "2010-07-31",
+    "training_score_start": "2000-09-01",
+    "training_end": "2005-08-31",
+    "holdout_start": "2005-09-01",
+    "warmup_days": 366,
+    "objective": "log_nse",
+    "log_epsilon_mm_day": 1e-06,
+    "seed": 42,
+    "max_generations": 5,
+    "polish": true,
+    "low_flow_definition": "Qmm <= training post-warm-up 20th non-exceedance percentile",
+    "low_flow_threshold_mm_day": 0.7741996530515691,
+    "state_protocol": "Replay all forcing from initial stores; no holdout discharge enters calibration.",
+    "snow": {
+      "band_elevations": [
+        1386.0,
+        1869.0,
+        2170.0,
+        2406.0,
+        2697.0
+      ],
+      "forcing_elevation": 2170.0,
+      "lapse_rate_degC_per_km": 6.5,
+      "precip_gradient_per_m": 0.0004,
+      "mean_annual_snowfall_training_mm": 444.2039176002944
+    },
+    "limitations": [
+      "Single basin and seed; exploratory case, not evidence of general model superiority.",
+      "Default model search ranges and optimizer population sizes differ; equal generations are not equal evaluations.",
+      "Default initial GR stores differ; continuous forcing and warm-up reduce, but do not quantify, this sensitivity.",
+      "No snow module unless explicitly supplied; cold catchments require appropriate snow forcing."
+    ]
+  },
+  "models": {
+    "gr4j": {
+      "params": {
+        "X1": 745.7214002636068,
+        "X2": 0.15843334762287276,
+        "X3": 173.76096607025133,
+        "X4": 1.401053400344576,
+        "CTG": 0.7487689075414907,
+        "Kf": 4.890346246569414
+      },
+      "physical_search_bounds": {
+        "X1": [
+          1.0,
+          1500.0
+        ],
+        "X2": [
+          -10.0,
+          5.0
+        ],
+        "X3": [
+          1.0,
+          500.0
+        ],
+        "X4": [
+          0.5,
+          10.0
+        ],
+        "CTG": [
+          0.0,
+          1.0
+        ],
+        "Kf": [
+          0.0,
+          10.0
+        ]
+      },
+      "search_coordinates": "physical",
+      "completed_generations": 5,
+      "training": {
+        "nse": 0.8782651808529347,
+        "kge": 0.9346363414397598,
+        "log_nse": 0.8287661952494572,
+        "pbias_percent": -2.4463784180664265,
+        "paired_days": 1826,
+        "missing_observation_days": 0,
+        "first_observed_day": "2000-09-01",
+        "last_observed_day": "2005-08-31",
+        "low_flow": {
+          "days": 366,
+          "observed_mean_mm_day": 0.6008031003022225,
+          "simulated_mean_mm_day": 0.7354442279615659,
+          "mae_mm_day": 0.14721539145551132,
+          "bias_mm_day": 0.13464112765934347
+        }
+      },
+      "holdout": {
+        "nse": 0.9002361480277881,
+        "kge": 0.8052546315212673,
+        "log_nse": 0.8835815063008859,
+        "pbias_percent": -10.166869758565642,
+        "paired_days": 1398,
+        "missing_observation_days": 397,
+        "first_observed_day": "2005-09-01",
+        "last_observed_day": "2009-06-29",
+        "low_flow": {
+          "days": 436,
+          "observed_mean_mm_day": 0.6251819453708137,
+          "simulated_mean_mm_day": 0.6386790809588292,
+          "mae_mm_day": 0.11381445101226645,
+          "bias_mm_day": 0.01349713558801538
+        }
+      }
+    },
+    "gr5j": {
+      "params": {
+        "X1": 117.48193419286451,
+        "X2": 0.03120336112177572,
+        "X3": 1040.1116275237528,
+        "X4": 1.44389256190278,
+        "X5": 0.7787457246803493,
+        "CTG": 0.7357404498934492,
+        "Kf": 6.420368299778337
+      },
+      "physical_search_bounds": {
+        "X1": [
+          4.585620664220731e-05,
+          21807.29879823013
+        ],
+        "X2": [
+          -10903.649376186962,
+          10903.649376186962
+        ],
+        "X3": [
+          4.585620664220731e-05,
+          21807.29879823013
+        ],
+        "X4": [
+          0.5,
+          20.0
+        ],
+        "X5": [
+          0.0,
+          1.0
+        ],
+        "CTG": [
+          0.0,
+          1.0
+        ],
+        "Kf": [
+          0.0,
+          10.0
+        ]
+      },
+      "search_coordinates": "airGR 1.7.9 transformed GR coordinates",
+      "completed_generations": 5,
+      "training": {
+        "nse": 0.8518847455501531,
+        "kge": 0.9196499725635359,
+        "log_nse": 0.8054234544739975,
+        "pbias_percent": -3.061669881505367,
+        "paired_days": 1826,
+        "missing_observation_days": 0,
+        "first_observed_day": "2000-09-01",
+        "last_observed_day": "2005-08-31",
+        "low_flow": {
+          "days": 366,
+          "observed_mean_mm_day": 0.6008031003022225,
+          "simulated_mean_mm_day": 0.7788533103468392,
+          "mae_mm_day": 0.1951528012894995,
+          "bias_mm_day": 0.17805021004461677
+        }
+      },
+      "holdout": {
+        "nse": 0.9020846661822033,
+        "kge": 0.7976950696200926,
+        "log_nse": 0.8780633779393348,
+        "pbias_percent": -10.833798600880339,
+        "paired_days": 1398,
+        "missing_observation_days": 397,
+        "first_observed_day": "2005-09-01",
+        "last_observed_day": "2009-06-29",
+        "low_flow": {
+          "days": 436,
+          "observed_mean_mm_day": 0.6251819453708137,
+          "simulated_mean_mm_day": 0.648302417419457,
+          "mae_mm_day": 0.14001790183856275,
+          "bias_mm_day": 0.023120472048643273
+        }
+      }
+    },
+    "gr6j": {
+      "params": {
+        "X1": 276.26362352631037,
+        "X2": -1.7352395265703193,
+        "X3": 815.2067913900146,
+        "X4": 1.5343996921121998,
+        "X5": 0.3301070221714584,
+        "X6": 3.4208367995428497,
+        "CTG": 0.9305673761380886,
+        "Kf": 5.993658564233361
+      },
+      "physical_search_bounds": {
+        "X1": [
+          4.585620664220731e-05,
+          21807.29879823013
+        ],
+        "X2": [
+          -10903.649376186962,
+          10903.649376186962
+        ],
+        "X3": [
+          4.585620664220731e-05,
+          21807.29879823013
+        ],
+        "X4": [
+          0.5,
+          20.0
+        ],
+        "X5": [
+          -1.998,
+          1.998
+        ],
+        "X6": [
+          4.585620664220731e-05,
+          21807.29879823013
+        ],
+        "CTG": [
+          0.0,
+          1.0
+        ],
+        "Kf": [
+          0.0,
+          10.0
+        ]
+      },
+      "search_coordinates": "airGR 1.7.9 transformed GR coordinates",
+      "completed_generations": 5,
+      "training": {
+        "nse": 0.8544448245304069,
+        "kge": 0.9108023066985914,
+        "log_nse": 0.804772456686164,
+        "pbias_percent": -4.484607914100456,
+        "paired_days": 1826,
+        "missing_observation_days": 0,
+        "first_observed_day": "2000-09-01",
+        "last_observed_day": "2005-08-31",
+        "low_flow": {
+          "days": 366,
+          "observed_mean_mm_day": 0.6008031003022225,
+          "simulated_mean_mm_day": 0.804970215654291,
+          "mae_mm_day": 0.2055748055810408,
+          "bias_mm_day": 0.20416711535206863
+        }
+      },
+      "holdout": {
+        "nse": 0.9008412550273173,
+        "kge": 0.8259993306521883,
+        "log_nse": 0.8999926012737993,
+        "pbias_percent": -8.42794289179991,
+        "paired_days": 1398,
+        "missing_observation_days": 397,
+        "first_observed_day": "2005-09-01",
+        "last_observed_day": "2009-06-29",
+        "low_flow": {
+          "days": 436,
+          "observed_mean_mm_day": 0.6251819453708137,
+          "simulated_mean_mm_day": 0.7411703325297783,
+          "mae_mm_day": 0.13253199302483964,
+          "bias_mm_day": 0.11598838715896449
+        }
+      }
+    }
+  },
+  "input": {
+    "citation": "airGR 1.7.9 X0310010, Durance at Embrun; EDF/Banque Hydro and Meteo-France SAFRAN. Source https://github.com/cran/airGR/blob/1.7.9/data/X0310010.rda blob 41bc480971004b3b73f17fd6cc6b5b272758b003",
+    "csv_sha256": "eb961734ffe1bf241ef57e584fb2f1532d740c4bfbd62d9798aeaf0aee311075"
+  },
+  "implementation_sha256": {
+    "benchmarks/gr_family_low_flow.py": "2e9b69ee6cd4c09eca6691f8e607414ced183aa6f7b00b3b98b85c4c2b00b38d",
+    "aquascope/models/rainfall_runoff.py": "eb4a81ee5c0a8642406927167e734f4c07939daa0249b2c51be46d8a6096c446",
+    "aquascope/models/cemaneige.py": "9efcdcc07caefbc327c8e3888d95f1d6049db93d7e23eaaed8bd69e9f981586d",
+    "aquascope/analysis/metrics.py": "9bc0fd6e401be08259e884372b787f9522bd16635fde9c2c4a095ce1cfb441f4"
+  }
+}

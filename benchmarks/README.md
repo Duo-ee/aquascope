@@ -1,5 +1,9 @@
 # CAMELS benchmark
 
+For chronological GR4J/GR5J/GR6J calibration and low-flow holdout scoring on
+user-supplied real daily observations, see [the GR-family case](gr_family_low_flow.md).
+It is separate from the synthetic CAMELS daily regression data described here.
+
 AquaScope provides a benchmark against the 10 CAMELS catchments in
 `data/camels_benchmark/`: it runs AquaScope's own implementations of a variety
 of hydrological metrics — flood frequency, baseflow separation and the full
