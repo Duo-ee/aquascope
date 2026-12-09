@@ -163,6 +163,8 @@ def preprocess(df: pd.DataFrame, steps: list[str] | None = None) -> pd.DataFrame
         ``remove_duplicates``, ``fill_missing``, ``remove_outliers``,
         ``normalize``, ``resample_daily``.
         If None, applies all except normalize and resample.
+        Missing values use medians grouped by the available ``station_id``
+        and ``parameter`` columns, or the global median if neither exists.
 
     Returns
     -------
@@ -186,10 +188,9 @@ def preprocess(df: pd.DataFrame, steps: list[str] | None = None) -> pd.DataFrame
         elif step == "fill_missing":
             if "value" in result.columns:
                 result["value"] = pd.to_numeric(result["value"], errors="coerce")
-                if "parameter" in result.columns and "station_id" in result.columns:
-                    filled_values = result.groupby(["station_id", "parameter"])["value"].transform(
-                        lambda s: s.fillna(s.median())
-                    )
+                group_cols = [c for c in ["station_id", "parameter"] if c in result.columns]
+                if group_cols:
+                    filled_values = result.groupby(group_cols)["value"].transform(lambda s: s.fillna(s.median()))
                     result["value"] = result["value"].fillna(filled_values)
                 else:
                     result["value"] = result["value"].fillna(result["value"].median())
