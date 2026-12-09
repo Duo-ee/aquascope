@@ -839,12 +839,24 @@ def calibrate_snow(
     warmup_days: int = 365,
     seed: int | None = 42,
     maxiter: int = 100,
+    *,
+    model: str = "gr4j",
+    param_bounds: dict[str, tuple[float, float]] | None = None,
 ) -> CalibrationResult:
-    """Calibrate GR4J with the degree-day snow store (six parameters: X1-X4, DDF, T0) against observed flow.
+    """Calibrate GR4J/GR5J/GR6J with the single-layer degree-day snow store.
 
-    The same differential-evolution search as :func:`calibrate`; the result's
-    ``params`` carries all six, and :func:`degree_day_snow` with DDF and T0
-    reproduces the liquid input the four GR4J parameters were fitted to.
+    ``model`` is keyword-only and defaults to GR4J, preserving its six-parameter
+    physical-coordinate search and existing positional calls. GR5J/GR6J use
+    their existing transformed GR coordinates, followed by physical DDF/T0.
+    ``param_bounds`` overrides physical ranges; equal bounds fix a parameter.
+    Returned parameters replay the liquid input with :func:`degree_day_snow`
+    and the selected simulator. This is not the elevation-band CemaNeige model.
+
+    All searches use differential evolution without polishing. New models need
+    aligned, consecutive daily forcing, with finite temperature and finite,
+    non-negative precipitation/PET. Warm-up affects scoring only; missing
+    observations are paired out by the metric. Undefined scoring domains are
+    rejected through the same guard as :func:`calibrate`.
     """
     from scipy.optimize import differential_evolution
 
@@ -854,24 +866,74 @@ def calibrate_snow(
     if objective not in objective_fns:
         raise ValueError(f"Unknown objective '{objective}'. Choose from {list(objective_fns)}.")
     objective_fn = objective_fns[objective]
-    order = ["X1", "X2", "X3", "X4", "DDF", "T0"]
-    bounds = {**GR4J_PARAM_BOUNDS, **SNOW_PARAM_BOUNDS}
+    model_classes = {"gr4j": GR4J, "gr5j": GR5J, "gr6j": GR6J}
+    default_bounds = {"gr4j": GR4J_PARAM_BOUNDS, "gr5j": GR5J_PARAM_BOUNDS, "gr6j": GR6J_PARAM_BOUNDS}
+    if model not in model_classes:
+        raise ValueError(f"Unknown model '{model}'. Choose from {list(model_classes)}.")
+    model_class = model_classes[model]
+    bounds = {**default_bounds[model], **SNOW_PARAM_BOUNDS}
+    order = list(bounds)
+    n_gr_params = len(default_bounds[model])
+    if param_bounds:
+        if unknown := set(param_bounds) - set(order):
+            raise ValueError(f"Unknown calibration bounds for {model}: {sorted(unknown)}")
+        bounds.update(param_bounds)
+    bounds_list = [bounds[name] for name in order]
+    if model != "gr4j" or param_bounds:
+        for name, (low, high) in zip(order, bounds_list, strict=True):
+            if not (math.isfinite(low) and math.isfinite(high) and low <= high):
+                raise ValueError(f"Calibration bounds for {name} must be finite and ordered.")
+            if name in {"X1", "X3", "X4", "X6"} and low <= 0:
+                raise ValueError(f"Calibration bounds for {name} must be positive.")
+            if name == "DDF" and low < 0:
+                raise ValueError("Calibration bounds for DDF must be non-negative.")
+    if model != "gr4j":
+        idx = precip.index
+        if (
+            not isinstance(idx, pd.DatetimeIndex)
+            or not len(idx)
+            or idx.hasnans
+            or not all(idx.equals(series.index) for series in (pet, temperature, observed))
+            or not idx.equals(pd.date_range(idx[0], periods=len(idx), freq="D"))
+        ):
+            raise ValueError(f"{model} snow calibration requires aligned consecutive daily dates.")
+        for forcing in (precip, pet, temperature):
+            values = forcing.to_numpy(dtype=float, na_value=np.nan)
+            if not np.isfinite(values).all():
+                raise ValueError("Snow calibration forcing must be finite.")
+        if (precip < 0).any() or (pet < 0).any():
+            raise ValueError("Snow calibration precipitation and PET must be non-negative.")
     obs_eval = _calibration_observations(observed, warmup_days, objective, objective_fn)
+    search_bounds = bounds_list if model == "gr4j" else [
+        (_gr_to_calibration_space(name, low, model), _gr_to_calibration_space(name, high, model))
+        for name, (low, high) in zip(order, bounds_list, strict=True)
+    ]
+
+    def decode(x: np.ndarray) -> list[float]:
+        if model == "gr4j":
+            return [float(v) for v in x]
+        return [
+            low if low == high else min(high, max(low, _gr_from_calibration_space(name, float(v), model)))
+            for name, v, (low, high) in zip(order, x, bounds_list, strict=True)
+        ]
 
     def run(x: np.ndarray) -> pd.Series:
-        liquid = degree_day_snow(precip, temperature, ddf=x[4], t0=x[5])
-        return GR4J(x1=x[0], x2=x[1], x3=x[2], x4=x[3]).simulate(liquid, pet, warmup_days=warmup_days).streamflow
+        physical = decode(x)
+        liquid = degree_day_snow(precip, temperature, ddf=physical[n_gr_params], t0=physical[n_gr_params + 1])
+        if model == "gr4j":
+            return GR4J(*physical[:n_gr_params]).simulate(liquid, pet, warmup_days=warmup_days).streamflow
+        return model_class(*physical[:n_gr_params]).simulate(liquid, pet).streamflow
 
     def neg_objective(x: np.ndarray) -> float:
         score = objective_fn(obs_eval, run(x).values[warmup_days:])
         return 1e6 if not np.isfinite(score) else -score
 
-    opt = differential_evolution(neg_objective, bounds=[bounds[k] for k in order], seed=seed, maxiter=maxiter,
+    opt = differential_evolution(neg_objective, bounds=search_bounds, seed=seed, maxiter=maxiter,
                                  polish=False, tol=1e-6)
     best_simulated = run(opt.x)
     if not np.isfinite(objective_fn(obs_eval, best_simulated.values[warmup_days:])):
-        raise ValueError(f"No finite {objective} score found within the GR4J snow calibration bounds.")
-    best = dict(zip(order, (float(v) for v in opt.x), strict=True))
+        raise ValueError(f"No finite {objective} score found within the {model} snow calibration bounds.")
+    best = dict(zip(order, decode(opt.x), strict=True))
     return CalibrationResult(params=best, objective_value=float(-opt.fun), objective_name=objective,
                              n_iterations=int(opt.nit), simulated=best_simulated)
 

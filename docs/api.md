@@ -159,6 +159,31 @@ of `precip`, and `CTG`/`Kf` are calibrated after the selected GR parameters.
 These two snow parameters retain their existing physical search bounds. Validate
 a fit on independent observations before drawing conclusions about a catchment.
 
+The separate single-layer degree-day model is fitted by `calibrate_snow()`.
+Its keyword-only `model="gr4j"` default preserves the existing six-parameter
+GR4J search; choose `"gr5j"` or `"gr6j"` for five or six GR parameters followed
+by `DDF` and `T0`. Pass physical `param_bounds` to override or fix any selected
+parameter. GR5J/GR6J use the transformed GR coordinates above, while DDF/T0 stay
+in physical units. Differential evolution uses `polish=False` for this snow
+entry. It does not fit CemaNeige's CTG/Kf or change its elevation-band forcing.
+
+```python
+from aquascope.models.rainfall_runoff import calibrate_snow, degree_day_snow
+
+fit = calibrate_snow(
+    precip, pet, temperature, observed_flow, model="gr6j",
+    objective="log_nse", warmup_days=30, seed=42,
+)
+liquid = degree_day_snow(precip, temperature, ddf=fit.params["DDF"], t0=fit.params["T0"])
+fitted_model = GR6J(**{name.lower(): fit.params[name] for name in ("X1", "X2", "X3", "X4", "X5", "X6")})
+replayed_flow = fitted_model.simulate(liquid, pet).streamflow
+```
+
+New-model forcing must have aligned consecutive daily dates, finite temperature
+and finite non-negative precipitation/PET. Missing observations are omitted only
+from scoring; undefined post-warm-up objectives are rejected before optimization.
+Warm-up days remain in the returned complete simulated hydrograph.
+
 ---
 
 ## Agricultural water management

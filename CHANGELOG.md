@@ -8,6 +8,7 @@ All notable changes to AquaScope are documented here.
 ## [Unreleased]
 
 ### Added
+- Select GR4J/GR5J/GR6J in degree-day snow calibration, with physical bounds and the existing scoring-domain guards (#311).
 - Calibrate GR5J/GR6J, including CemaNeige forcing, with model-specific transformed search ranges while retaining GR4J as the default (#311).
 - **Groundwater recharge tutorial**: add a reproducible notebook demonstrating GRACE water-storage anomalies, water-table fluctuation recharge estimation, aquifer hydraulics using the Theis model, and groundwater trends.
 
