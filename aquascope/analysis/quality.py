@@ -32,6 +32,14 @@ class QualityReport:
     recommended_steps: list[str] = field(default_factory=list)
 
 
+def _duplicate_observations(df: pd.DataFrame, datetime_column: str) -> pd.Series:
+    """Flag repeated available keys only when all their values are known."""
+    keys = [c for c in ["station_id", datetime_column, "parameter"] if c in df.columns]
+    if not keys:
+        return pd.Series(False, index=df.index)
+    return df[keys].notna().all(axis=1) & df.duplicated(subset=keys)
+
+
 def assess_quality(df: pd.DataFrame) -> QualityReport:
     """
     Run a full quality assessment on a water data DataFrame.
@@ -49,8 +57,7 @@ def assess_quality(df: pd.DataFrame) -> QualityReport:
     n_records = len(df)
 
     # Duplicates
-    dup_cols = [c for c in ["station_id", dt_col, "parameter"] if c in df.columns]
-    n_duplicates = int(df.duplicated(subset=dup_cols).sum()) if dup_cols else 0
+    n_duplicates = int(_duplicate_observations(df, dt_col).sum())
 
     # Null counts per column
     null_counts = {col: int(df[col].isna().sum()) for col in df.columns if df[col].isna().sum() > 0}
@@ -163,6 +170,8 @@ def preprocess(df: pd.DataFrame, steps: list[str] | None = None) -> pd.DataFrame
         ``remove_duplicates``, ``fill_missing``, ``remove_outliers``,
         ``normalize``, ``resample_daily``.
         If None, applies all except normalize and resample.
+        Duplicate removal requires non-missing values in the available station,
+        datetime and parameter key columns; readings with unknown keys are kept.
 
     Returns
     -------
@@ -178,10 +187,8 @@ def preprocess(df: pd.DataFrame, steps: list[str] | None = None) -> pd.DataFrame
         n_before = len(result)
 
         if step == "remove_duplicates":
-            dup_cols = [c for c in ["station_id", dt_col, "parameter"] if c in result.columns]
-            if dup_cols:
-                result = result.drop_duplicates(subset=dup_cols, keep="first")
-                logger.info("remove_duplicates: %d → %d rows", n_before, len(result))
+            result = result.loc[~_duplicate_observations(result, dt_col)]
+            logger.info("remove_duplicates: %d → %d rows", n_before, len(result))
 
         elif step == "fill_missing":
             if "value" in result.columns:
