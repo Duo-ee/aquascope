@@ -227,13 +227,16 @@ def profile(df: pd.DataFrame) -> DataProfile:
 
 def datetime_indexed(df: pd.DataFrame, column: str, prof: DataProfile | None = None) -> pd.Series:
     """``df[column]`` with a DatetimeIndex when the table has a usable date column."""
-    series = df[column].dropna()
+    # Use the same rows for both columns. Looking up index labels again can
+    # repeat dates when concatenated tables share row labels.
+    present = df[column].notna()
+    series = df.loc[present, column]
     prof = prof or profile(df)
     dt_col = prof.datetime_col or _first_match(list(df.columns), _DATETIME_CANDIDATES)
     if not dt_col:
         return series
     try:
-        idx = pd.to_datetime(df.loc[series.index, dt_col], errors="coerce")
+        idx = pd.to_datetime(df.loc[present, dt_col], errors="coerce")
         series = series[idx.notna().to_numpy()]
         series.index = pd.DatetimeIndex(idx.dropna())
     except Exception:  # noqa: BLE001 - unparseable dates: keep the original index

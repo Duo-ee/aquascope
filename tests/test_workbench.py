@@ -99,6 +99,19 @@ def test_datetime_indexed_uses_the_date_column(discharge_frame: pd.DataFrame) ->
     assert len(s) == len(discharge_frame)
 
 
+def test_datetime_indexed_pairs_rows_even_when_index_labels_repeat() -> None:
+    dates = pd.date_range("2025-01-01", periods=4)
+    df = pd.DataFrame({
+        "date": [dates[0], dates[1], pd.NaT, dates[3]],
+        "q": [4.0, np.nan, 2.0, 1.0],
+    }, index=[0, 1, 0, 1])
+    original = df.copy()
+    result = wb.datetime_indexed(df, "q")
+    assert result.index.tolist() == [dates[0], dates[3]]
+    assert result.tolist() == [4.0, 1.0]
+    pd.testing.assert_frame_equal(df, original)
+
+
 def test_datetime_indexed_survives_a_table_with_no_dates() -> None:
     df = pd.DataFrame({"q": [1.0, 2.0, 3.0]})
     s = wb.datetime_indexed(df, "q")

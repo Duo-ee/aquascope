@@ -33,9 +33,10 @@ def test_gap_splits_decay_without_shortening_its_time_constant(omit_missing_row)
     assert result.r_squared == pytest.approx(1)
 
 
-def test_workbench_cannot_join_short_runs_across_new_year_gap():
+@pytest.mark.parametrize("index", [None, [0, 1, 2, 0, 1, 2]])
+def test_workbench_cannot_join_short_runs_across_new_year_gap(index):
     dates = pd.date_range("2025-12-28", periods=7).delete(3)
-    frame = pd.DataFrame({"date": dates, "discharge": [6, 5, 4, 3, 2, 1]})
+    frame = pd.DataFrame({"date": dates, "discharge": [6, 5, 4, 3, 2, 1]}, index=index)
     result = workbench.run("recession", frame, min_length=5)
     assert result["n_segments"] == 0
     assert result["segments"] == []
