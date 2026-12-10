@@ -120,7 +120,7 @@ def _recession(df: pd.DataFrame, prof: _state.DataProfile) -> None:
         return
     min_length = st.slider("Minimum recession length (days)", 3, 30, 5)
 
-    q = df[col].dropna()
+    q = _state.datetime_indexed(df, col, prof)
     if q.empty:
         st.warning("Selected column has no data.")
         return

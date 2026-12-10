@@ -72,12 +72,15 @@ def identify_recessions(
 
     A recession is a continuous period where each day's discharge is
     less than the previous day's.  Very short segments or those with
-    negligible total decline are excluded.
+    negligible total decline are excluded. Missing observations break
+    a recession, whether the day is absent or its discharge is NaN.
 
     Parameters
     ----------
     discharge:
-        Daily discharge series with a DatetimeIndex.
+        Daily discharge series. Dated observations are sorted and must
+        have at most one value per local calendar day. For undated
+        series, consecutive non-missing rows are assumed to be daily.
     min_length:
         Minimum segment length in days.
     min_decline_pct:
@@ -88,8 +91,21 @@ def identify_recessions(
     List of :class:`RecessionSegment` instances.
     """
     q = discharge.dropna()
-    if len(q) < min_length:
+    if len(q) < max(min_length, 2):
         return []
+
+    if isinstance(q.index, pd.DatetimeIndex):
+        if q.index.hasnans:
+            raise ValueError("Daily discharge contains missing dates")
+        q = q.sort_index()
+        # Compare local dates, not elapsed hours across daylight-saving changes.
+        days = q.index.tz_localize(None).to_numpy(dtype="datetime64[D]")
+        steps = np.diff(days)
+        if (steps == np.timedelta64(0, "D")).any():
+            raise ValueError("Daily discharge requires at most one observation per calendar day")
+        consecutive = steps == np.timedelta64(1, "D")
+    else:
+        consecutive = np.ones(len(q) - 1, dtype=bool)
 
     segments: list[RecessionSegment] = []
     values = q.values
@@ -98,13 +114,13 @@ def identify_recessions(
     i = 0
     while i < len(values) - 1:
         # Find start of recession (value decreases)
-        if values[i + 1] >= values[i]:
+        if not consecutive[i] or values[i + 1] >= values[i]:
             i += 1
             continue
 
         start_idx = i
         j = i + 1
-        while j < len(values) and values[j] <= values[j - 1]:
+        while j < len(values) and consecutive[j - 1] and values[j] <= values[j - 1]:
             j += 1
 
         length = j - start_idx
