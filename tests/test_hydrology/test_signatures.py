@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from aquascope.api import compute_all_signatures
 from aquascope.hydrology.signatures import (
     SignatureReport,
     baseflow_index_simple,
@@ -207,6 +208,17 @@ class TestHighLowFlowFrequency:
 
 
 class TestFlowDuration:
+    def test_daily_period_index_via_public_api(self):
+        dates = pd.period_range("2020-01-01", periods=370, freq="D")
+        q = pd.Series(10.0, index=dates)
+        q.iloc[:3] = 20.0
+        q.iloc[-5:] = 1.0
+
+        report = compute_all_signatures(q.drop(dates[-3]))
+
+        assert report.high_flow_duration == 3.0
+        assert report.low_flow_duration == 2.0
+
     @pytest.mark.parametrize("omit_row", [False, True], ids=["nan", "absent-date"])
     def test_missing_days_split_high_and_low_flows(self, omit_row):
         q = _constant_series(10.0, 370)

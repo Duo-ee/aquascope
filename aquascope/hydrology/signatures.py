@@ -340,15 +340,17 @@ def recession_constant(discharge: pd.Series, min_length: int = 5) -> float:
 # ---------------------------------------------------------------------------
 
 
-def _mean_event_duration(dates: pd.DatetimeIndex) -> float:
+def _mean_event_duration(dates: pd.DatetimeIndex | pd.PeriodIndex) -> float:
     """Mean length of consecutive runs of days meeting a flow threshold."""
+    if isinstance(dates, pd.PeriodIndex):
+        dates = dates.to_timestamp()
     # Count local calendar days so a daylight saving change does not split a run.
     days = np.unique(dates.dropna().tz_localize(None).to_numpy(dtype="datetime64[D]"))
     if not len(days):
         return 0.0
     # A missing observation and a day outside the threshold both break a run.
     events = 1 + np.count_nonzero(np.diff(days) > np.timedelta64(1, "D"))
-    return len(days) / events
+    return float(len(days) / events)
 
 
 def _days_per_year(discharge: pd.Series, condition: np.ndarray) -> float:
