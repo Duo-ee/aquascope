@@ -219,11 +219,17 @@ def preprocess(df: pd.DataFrame, steps: list[str] | None = None) -> pd.DataFrame
         elif step == "resample_daily":
             if dt_col in result.columns and "value" in result.columns:
                 result[dt_col] = pd.to_datetime(result[dt_col], errors="coerce")
+                result["value"] = pd.to_numeric(result["value"], errors="coerce")
                 group_cols = [c for c in ["station_id", "parameter"] if c in result.columns]
-                if group_cols:
+                # A group with no usable timestamps has no daily bins. Keep dated
+                # rows with missing values so an unmeasured day stays missing.
+                result = result.dropna(subset=[*group_cols, dt_col])
+                if result.empty:
+                    result = result[[*group_cols, dt_col, "value"]].reset_index(drop=True)
+                elif group_cols:
                     result = (
                         result.set_index(dt_col)
-                        .groupby(group_cols)
+                        .groupby(group_cols, observed=True)
                         .resample("D")["value"]
                         .mean()
                         .reset_index()

@@ -322,6 +322,39 @@ class TestPreprocessing:
 
         pd.testing.assert_frame_equal(preprocess(df, steps=["resample_daily"]), expected)
 
+    @pytest.mark.parametrize("groups", [[], ["station_id"], ["parameter"], ["station_id", "parameter"]])
+    @pytest.mark.parametrize("empty", [False, True])
+    def test_resample_daily_no_usable_dates_keeps_the_output_columns(self, groups, empty):
+        df = pd.DataFrame({"sample_datetime": pd.to_datetime([None], utc=True),
+                           **{col: ["S"] for col in groups}, "value": [1.0], "unit": ["mg/L"]})
+        if empty:
+            df = df.iloc[:0]
+        expected = df[[*groups, "sample_datetime", "value"]].iloc[:0].reset_index(drop=True)
+
+        pd.testing.assert_frame_equal(preprocess(df, steps=["resample_daily"]), expected)
+
+    @pytest.mark.parametrize("groups", [[], ["station_id"], ["parameter"], ["station_id", "parameter"]])
+    def test_resample_daily_numeric_text_and_missing_days(self, groups):
+        df = pd.DataFrame({"reading_datetime": ["2024-02-28", "2024-02-28", "2024-03-01", "2024-03-02"],
+                           **{col: ["S"] * 4 for col in groups}, "value": ["2", "3.5", "invalid", "4"]},
+                          index=[0, 1, 0, 1])
+        original = df.copy()
+        expected = pd.DataFrame({**{col: ["S"] * 4 for col in groups},
+                                 "reading_datetime": pd.date_range("2024-02-28", periods=4),
+                                 "value": [2.75, np.nan, np.nan, 4.0]})
+
+        pd.testing.assert_frame_equal(preprocess(df, steps=["resample_daily"]), expected)
+        pd.testing.assert_frame_equal(df, original)
+
+    def test_resample_daily_skips_a_station_with_no_dates(self):
+        df = pd.DataFrame({"station_id": ["A", "B", "A"], "parameter": "DO",
+                           "sample_datetime": ["2024-05-21 01:00", "invalid", "2024-05-21 19:00"],
+                           "value": [2.0, 99.0, 5.0]})
+        expected = pd.DataFrame({"station_id": ["A"], "parameter": ["DO"],
+                                 "sample_datetime": [pd.Timestamp("2024-05-21")], "value": [3.5]})
+
+        pd.testing.assert_frame_equal(preprocess(df, steps=["resample_daily"]), expected)
+
     def test_remove_duplicates(self):
         df = _make_df(add_dupes=True)
         cleaned = preprocess(df, steps=["remove_duplicates"])

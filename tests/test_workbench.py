@@ -329,6 +329,24 @@ EMPTY,DO,2020-01-08,
     pd.testing.assert_frame_equal(df, original)
 
 
+def test_preprocess_daily_means_from_a_csv_with_flagged_readings() -> None:
+    csv = """station_id,reading_datetime,value
+A,2024-01-01T01:00:00,3
+A,2024-01-01T12:00:00,not measured
+A,2024-01-01T18:00:00,5
+A,2024-01-02T12:00:00,not measured
+B,invalid,100
+"""
+    df = pd.read_csv(StringIO(csv), dtype_backend="numpy_nullable")
+    result = wb.run("preprocess", df, steps=["resample_daily"])
+
+    assert result["n_before"] == 5 and result["n_after"] == 2
+    assert json.loads(_strict_json(result))["preview"]["rows"] == [
+        ["A", "2024-01-01T00:00:00", 4.0],
+        ["A", "2024-01-02T00:00:00", None],
+    ]
+
+
 def test_preprocess_resamples_an_ungrouped_csv() -> None:
     csv = """reading_datetime,value
 2020-01-01T00:00:00,1
