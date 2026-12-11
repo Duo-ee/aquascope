@@ -151,6 +151,23 @@ def assess_quality(df: pd.DataFrame) -> QualityReport:
     )
 
 
+def _daily_timestamps(raw: pd.Series) -> pd.Series:
+    """Accept ISO dates and timestamps together without reinterpreting other dates."""
+    dates = pd.to_datetime(raw, errors="coerce")
+    # A format inferred from the first row can miss other ISO precisions.
+    missing = dates.isna() & raw.notna()
+    if not missing.any():
+        return dates
+    try:
+        recovered = pd.to_datetime(raw[missing], format="ISO8601", errors="coerce")
+    except ValueError:
+        # Mixed time zones have no unambiguous local day.
+        return dates
+    if recovered.dtype == dates.dtype:
+        dates.loc[missing] = recovered
+    return dates
+
+
 def preprocess(df: pd.DataFrame, steps: list[str] | None = None) -> pd.DataFrame:
     """
     Apply preprocessing steps to a water data DataFrame.
@@ -218,7 +235,7 @@ def preprocess(df: pd.DataFrame, steps: list[str] | None = None) -> pd.DataFrame
 
         elif step == "resample_daily":
             if dt_col in result.columns and "value" in result.columns:
-                result[dt_col] = pd.to_datetime(result[dt_col], errors="coerce")
+                result[dt_col] = _daily_timestamps(result[dt_col])
                 result["value"] = pd.to_numeric(result["value"], errors="coerce")
                 group_cols = [c for c in ["station_id", "parameter"] if c in result.columns]
                 # A group with no usable timestamps has no daily bins. Keep dated

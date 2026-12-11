@@ -346,6 +346,31 @@ class TestPreprocessing:
         pd.testing.assert_frame_equal(preprocess(df, steps=["resample_daily"]), expected)
         pd.testing.assert_frame_equal(df, original)
 
+    @pytest.mark.parametrize("reverse", [False, True])
+    @pytest.mark.parametrize("grouped", [False, True])
+    def test_resample_daily_keeps_mixed_iso_dates_and_times(self, grouped, reverse):
+        df = pd.DataFrame({"reading_datetime": ["2024-02-29", "2024-02-29 07:00", "invalid",
+                                                 "2024-03-01T01:20:04.100"],
+                           "value": [2, 4, 99, 8]}, index=[0, 0, 1, 1])
+        if grouped:
+            df["station_id"] = "A"
+        if reverse:
+            df = df.iloc[::-1]
+
+        daily = preprocess(df, steps=["resample_daily"])
+
+        assert daily["reading_datetime"].tolist() == [pd.Timestamp("2024-02-29"), pd.Timestamp("2024-03-01")]
+        assert daily["value"].tolist() == [3.0, 8.0]
+
+    def test_resample_daily_mixed_iso_precision_preserves_the_local_day(self):
+        df = pd.DataFrame({"sample_datetime": ["2024-02-29T00:10:00+08:00", "2024-02-29 10:30+08:00"],
+                           "value": [2, 4]})
+
+        daily = preprocess(df, steps=["resample_daily"])
+
+        assert daily["sample_datetime"].tolist() == [pd.Timestamp("2024-02-29T00:00:00+08:00")]
+        assert daily["value"].tolist() == [3.0]
+
     def test_resample_daily_skips_a_station_with_no_dates(self):
         df = pd.DataFrame({"station_id": ["A", "B", "A"], "parameter": "DO",
                            "sample_datetime": ["2024-05-21 01:00", "invalid", "2024-05-21 19:00"],
