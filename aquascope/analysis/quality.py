@@ -185,14 +185,18 @@ def preprocess(df: pd.DataFrame, steps: list[str] | None = None) -> pd.DataFrame
 
         elif step == "fill_missing":
             if "value" in result.columns:
-                result["value"] = pd.to_numeric(result["value"], errors="coerce")
+                values = pd.to_numeric(result["value"], errors="coerce")
                 if "parameter" in result.columns and "station_id" in result.columns:
-                    filled_values = result.groupby(["station_id", "parameter"])["value"].transform(
-                        lambda s: s.fillna(s.median())
-                    )
-                    result["value"] = result["value"].fillna(filled_values)
+                    medians = values.groupby([result["station_id"], result["parameter"]]).transform("median")
                 else:
-                    result["value"] = result["value"].fillna(result["value"].median())
+                    medians = values.median() if values.count() else pd.NA
+                if pd.api.types.is_integer_dtype(values.dtype) and values.hasnans:
+                    fills = pd.Series(medians, index=values.index)[values.isna()].dropna()
+                    if not fills.empty and fills.ne(fills.round()).any():
+                        # Float64 cannot represent every integer outside this range exactly.
+                        large = int(values.min()) < -(2**53) or int(values.max()) > 2**53
+                        values = values.astype(object if large else "Float64")
+                result["value"] = values.where(values.notna(), medians)
                 logger.info("fill_missing: filled NaN values with group median")
 
         elif step == "remove_outliers":

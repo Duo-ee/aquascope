@@ -333,6 +333,50 @@ class TestPreprocessing:
         cleaned = preprocess(df, steps=["fill_missing"])
         assert cleaned["value"].isna().sum() < df["value"].isna().sum()
 
+    @pytest.mark.parametrize("dtype", ["Int64", "UInt8", "Float64"])
+    @pytest.mark.parametrize("grouped", [True, False])
+    def test_fill_missing_accepts_fractional_medians(self, dtype, grouped):
+        df = pd.DataFrame({"value": pd.array([1, 2, None], dtype=dtype)}, index=["a", "a", "b"])
+        if grouped:
+            df = df.assign(station_id="S", parameter="DO")
+        original = df.copy()
+
+        cleaned = preprocess(df, steps=["fill_missing"])
+
+        pd.testing.assert_frame_equal(cleaned, df.assign(value=pd.array([1, 2, 1.5], dtype="Float64")))
+        pd.testing.assert_frame_equal(df, original)
+
+    def test_fill_missing_only_promotes_integers_for_a_fractional_fill(self):
+        df = pd.DataFrame({
+            "station_id": ["A", "A", "B", "B", "B", "C", None, None],
+            "parameter": "DO",
+            "value": pd.array([1, 2, 4, 6, None, None, 7, None], dtype="Int64"),
+        }, index=[0, 1] * 4)
+        expected = df.assign(value=pd.array([1, 2, 4, 6, 5, None, 7, None], dtype="Int64"))
+
+        pd.testing.assert_frame_equal(preprocess(df, steps=["fill_missing"]), expected)
+
+    @pytest.mark.parametrize("values, expected", [
+        ([None, None], [None, None]),
+        ([1, 2], [1, 2]),
+        ([1, None, 3], [1, 2, 3]),
+    ])
+    def test_fill_missing_keeps_nullable_integers_without_fractional_fills(self, values, expected):
+        df = pd.DataFrame({"value": pd.array(values, dtype="Int64")})
+
+        cleaned = preprocess(df, steps=["fill_missing"])
+
+        pd.testing.assert_frame_equal(cleaned, df.assign(value=pd.array(expected, dtype="Int64")))
+
+    def test_fill_missing_keeps_large_integer_observations_exact(self):
+        large = 2**53 + 1
+        df = pd.DataFrame({"value": pd.array([1, 2, 3, large, None], dtype="Int64")})
+
+        cleaned = preprocess(df, steps=["fill_missing"])
+
+        assert int(cleaned["value"].iloc[3]) == large
+        assert cleaned["value"].iloc[4] == 2.5
+
     def test_default_steps(self):
         df = _make_df(add_dupes=True, add_nulls=True)
         cleaned = preprocess(df)

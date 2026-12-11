@@ -131,6 +131,15 @@ def test_jsonable_preserves_nullable_series_values_and_missing_index(dtype, valu
     assert json.loads(json.dumps(result, allow_nan=False)) == {"index": ["first", None], "values": [value, None]}
 
 
+def test_preprocess_fills_nullable_csv_with_station_medians() -> None:
+    csv = "station_id,parameter,value\nA,DO,1\nA,DO,2\nA,DO,\nB,DO,8\nB,DO,\n,DO,7\n,DO,\n"
+    df = pd.read_csv(StringIO(csv), dtype_backend="numpy_nullable")
+
+    result = wb.run("preprocess", df, steps=["fill_missing"])
+
+    assert [row[2] for row in json.loads(_strict_json(result))["preview"]["rows"]] == [1, 2, 1.5, 8, 8, 7, None]
+
+
 def test_preprocess_nullable_csv_preview_is_strict_json() -> None:
     csv = """station_id,parameter,sample_datetime,value,checked
 S,DO,2020-01-01,5,true
