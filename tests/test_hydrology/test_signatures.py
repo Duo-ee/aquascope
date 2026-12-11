@@ -206,6 +206,43 @@ class TestHighLowFlowFrequency:
         assert report.low_flow_frequency > 0
 
 
+class TestFlowDuration:
+    @pytest.mark.parametrize("omit_row", [False, True], ids=["nan", "absent-date"])
+    def test_missing_days_split_high_and_low_flows(self, omit_row):
+        q = _constant_series(10.0, 370)
+        q.iloc[:6] = 20.0  # Above the median, below the frequency threshold.
+        q.iloc[-5:] = 1.0
+        q.iloc[[2, -3]] = np.nan
+        if omit_row:
+            q = q.dropna()
+
+        report = compute_signatures(q)
+
+        assert report.high_flow_duration == 2.5  # Two days, then three.
+        assert report.low_flow_duration == 2.0  # Two days on either side.
+        assert report.high_flow_frequency == 0
+
+    def test_duration_uses_local_days_across_dst(self):
+        dates = pd.date_range("2024-01-01 19:30", periods=366, tz="America/New_York")
+        q = pd.Series(10.0, index=dates)
+        q.loc["2024-03-09":"2024-03-11"] = 20.0
+        q.loc["2024-11-02":"2024-11-05"] = 1.0
+
+        report = compute_signatures(q)
+
+        assert report.high_flow_duration == 3.0
+        assert report.low_flow_duration == 4.0
+
+    def test_threshold_days_end_events(self):
+        q = _constant_series()
+        q.iloc[:5] = [1.0, 1.0, 2.0, 1.0, 2.0]
+
+        report = compute_signatures(q)
+
+        assert report.high_flow_duration == 0.0
+        assert report.low_flow_duration == 1.5
+
+
 class TestZeroFlowFraction:
     """Tests for zero_flow_fraction."""
 

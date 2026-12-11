@@ -340,36 +340,15 @@ def recession_constant(discharge: pd.Series, min_length: int = 5) -> float:
 # ---------------------------------------------------------------------------
 
 
-def _mean_event_duration(discharge: pd.Series, threshold: float) -> float:
-    """Mean duration (days) of consecutive periods where discharge > threshold."""
-    above = (discharge > threshold).astype(int).values
-    durations: list[int] = []
-    count = 0
-    for val in above:
-        if val:
-            count += 1
-        elif count > 0:
-            durations.append(count)
-            count = 0
-    if count > 0:
-        durations.append(count)
-    return float(np.mean(durations)) if durations else 0.0
-
-
-def _mean_event_duration_below(discharge: pd.Series, threshold: float) -> float:
-    """Mean duration (days) of consecutive periods where discharge < threshold."""
-    below = (discharge < threshold).astype(int).values
-    durations: list[int] = []
-    count = 0
-    for val in below:
-        if val:
-            count += 1
-        elif count > 0:
-            durations.append(count)
-            count = 0
-    if count > 0:
-        durations.append(count)
-    return float(np.mean(durations)) if durations else 0.0
+def _mean_event_duration(dates: pd.DatetimeIndex) -> float:
+    """Mean length of consecutive runs of days meeting a flow threshold."""
+    # Count local calendar days so a daylight saving change does not split a run.
+    days = np.unique(dates.dropna().tz_localize(None).to_numpy(dtype="datetime64[D]"))
+    if not len(days):
+        return 0.0
+    # A missing observation and a day outside the threshold both break a run.
+    events = 1 + np.count_nonzero(np.diff(days) > np.timedelta64(1, "D"))
+    return len(days) / events
 
 
 def _days_per_year(discharge: pd.Series, condition: np.ndarray) -> float:
@@ -426,7 +405,7 @@ def compute_signatures(
     high_thresh = 3 * median_q
     high_mask = q_vals > high_thresh
     high_freq = _days_per_year(q, high_mask)
-    high_dur = _mean_event_duration(q, median_q)
+    high_dur = _mean_event_duration(q.index[q_vals > median_q])
 
     annual_peaks = q.groupby(q.index.year).max()
     q_peak_mean = float(annual_peaks.mean() / mean_q) if mean_q > 0 else 0.0
@@ -435,7 +414,7 @@ def compute_signatures(
     low_thresh = 0.2 * median_q
     low_mask = q_vals < low_thresh
     low_freq = _days_per_year(q, low_mask)
-    low_dur = _mean_event_duration_below(q, low_thresh)
+    low_dur = _mean_event_duration(q.index[low_mask])
 
     bfi = baseflow_index_simple(q)
     zero_frac = float((q_vals == 0).sum() / len(q_vals))
