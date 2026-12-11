@@ -722,7 +722,8 @@ def signatures(df: pd.DataFrame, column: str | None = None) -> dict[str, Any]:
         "methods": [{
             "name": "Flow signatures",
             "text": "Magnitude, variability, timing and shape indices of a daily flow record (mean and median flow, "
-                    "Q5 and Q95, baseflow index, high- and low-flow frequency and duration, seasonality, flashiness).",
+                    "5th and 95th percentiles, baseflow index, high- and low-flow frequency and duration, "
+                    "seasonality, flashiness).",
             "citation": "Olden, J. D., & Poff, N. L. (2003). Redundancy and the choice of hydrologic indices. "
                         "River Res. Applic. 19, 101-121; Addor, N. et al. (2018). Water Resour. Res. 54, 8792-8812.",
         }],

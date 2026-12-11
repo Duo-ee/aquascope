@@ -269,7 +269,7 @@ bf  = baseflow_analysis(daily_discharge, method="eckhardt")   # or "lyne_hollick
 sig = compute_all_signatures(daily_discharge)
 
 print(bf.bfi)                  # baseflow index, e.g. 0.42
-print(sig.q5, sig.q95)         # high-flow / low-flow exceedances
+print(sig.q5, sig.q95)         # 5th and 95th percentiles of daily flow (low, high)
 print(sig.flashiness_index)    # Richards-Baker flashiness index
 ```
 

@@ -63,7 +63,7 @@ bf  = baseflow_analysis(daily_discharge, method="eckhardt")   # 或 "lyne_hollic
 sig = compute_all_signatures(daily_discharge)
 
 print(bf.bfi)                  # 基流指数，例如 0.42
-print(sig.q5, sig.q95)         # 高流量 / 低流量超越值
+print(sig.q5, sig.q95)         # 日流量的第 5 和第 95 百分位数（低流量、高流量）
 print(sig.flashiness_index)    # Richards-Baker 闪发性指数
 ```
 

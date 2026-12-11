@@ -36,13 +36,17 @@ class SignatureReport:
 
     Attributes are grouped by the aspect of the flow regime they describe.
     Fields set to ``None`` require optional inputs (e.g. precipitation).
+
+    Here ``q5`` and ``q95`` are the 5th and 95th percentiles of daily flow,
+    respectively. The flow-duration curve uses exceedance probabilities,
+    so its 5% point is at the high-flow end instead.
     """
 
     # Flow magnitude
     mean_flow: float
     median_flow: float
-    q5: float  # 5th percentile (high flow)
-    q95: float  # 95th percentile (low flow)
+    q5: float  # 5th percentile (low flow)
+    q95: float  # 95th percentile (high flow)
     q5_q95_ratio: float  # flashiness indicator
 
     # Flow variability

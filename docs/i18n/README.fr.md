@@ -41,7 +41,7 @@ from aquascope.api import baseflow_analysis, compute_all_signatures
 bf  = baseflow_analysis(daily_discharge, method="eckhardt")   # ou "lyne_hollick"
 sig = compute_all_signatures(daily_discharge)
 print(bf.bfi)                  # indice d'écoulement de base, ex. 0.42
-print(sig.q5, sig.q95)         # dépassements de hautes eaux / basses eaux
+print(sig.q5, sig.q95)         # 5e et 95e centiles des débits journaliers (bas, hauts)
 print(sig.flashiness_index)    # indice de flashiness de Richards-Baker
 ```
 22 signatures couvrant l'amplitude, la variabilité, la temporalité, la récession et la flashiness — voir [docs/features.md](../features.md#hydrological-analysis).

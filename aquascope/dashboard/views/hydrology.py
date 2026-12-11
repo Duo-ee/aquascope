@@ -200,11 +200,11 @@ def _signatures(df: pd.DataFrame, prof: _state.DataProfile) -> None:
     c1.metric("Mean flow", f"{report.mean_flow:.2f}")
     c2.metric("Baseflow Index", f"{report.baseflow_index:.3f}")
     c3.metric("Flashiness (R-B)", f"{report.flashiness_index:.3f}")
-    c4.metric("Q5/Q95 ratio", f"{report.q5_q95_ratio:.1f}")
+    c4.metric("5th / 95th percentile", f"{report.q5_q95_ratio:.1f}")
 
     c5, c6, c7, c8 = st.columns(4)
-    c5.metric("Q5 (high flow)", f"{report.q5:.2f}")
-    c6.metric("Q95 (low flow)", f"{report.q95:.2f}")
+    c5.metric("5th percentile (low flow)", f"{report.q5:.2f}")
+    c6.metric("95th percentile (high flow)", f"{report.q95:.2f}")
     c7.metric("Peak month", str(report.peak_month))
     c8.metric("Seasonality", f"{report.seasonality_index:.3f}")
 
