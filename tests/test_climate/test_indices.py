@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from aquascope.climate.indices import (
     aridity_index,
@@ -151,6 +152,31 @@ class TestHeatWaveIndex:
     def test_events_list_length_matches_n_events(self):
         result = heat_wave_index(self.tmax, threshold_percentile=90, min_duration=3)
         assert len(result.events) == result.n_events
+
+
+@pytest.mark.parametrize(
+    ("index", "amount"), [(consecutive_dry_days, 0.0), (consecutive_wet_days, 1.0)]
+)
+def test_missing_precipitation_days_break_spells(index, amount):
+    dates = pd.to_datetime(["2020-12-30", "2020-12-31", "2021-01-01", "2021-01-03"])
+    precip = pd.Series(amount, index=dates)
+    assert index(precip).by_year == {2020: 2, 2021: 1}
+    assert index(precip.asfreq("D")).by_year == {2020: 2, 2021: 1}
+
+
+@pytest.mark.parametrize(
+    ("index", "amount"), [(consecutive_dry_days, 0.0), (consecutive_wet_days, 1.0)]
+)
+def test_nullable_precipitation_breaks_spells(index, amount):
+    dates = pd.date_range("2020-02-28", periods=5, freq="D")
+    precip = pd.Series([amount, amount, pd.NA, amount, amount], index=dates, dtype="Float64")
+    assert index(precip).by_year == {2020: 2}
+
+
+def test_wet_spell_counts_local_calendar_days():
+    dates = pd.date_range("2021-03-13", periods=4, freq="D", tz="America/New_York")
+    precip = pd.Series([1.0, 1.0, 1.0, 0.0], index=dates)
+    assert consecutive_wet_days(precip.iloc[[1, 3, 0, 2]]).max_cwd == 3
 
 
 class TestConsecutiveDryDays:

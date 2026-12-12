@@ -125,17 +125,14 @@ class CWDResult:
 
 
 # ── Helpers ─────────────────────────────────────────────────────────────
-def _max_consecutive(mask: np.ndarray) -> int:
-    """Return the length of the longest consecutive-True run in *mask*."""
-    max_run = 0
-    current = 0
-    for v in mask:
-        if v:
-            current += 1
-            if current > max_run:
-                max_run = current
-        else:
-            current = 0
+def _max_consecutive(mask: pd.Series) -> int:
+    """Count consecutive local calendar days satisfying a single year's mask."""
+    days = mask.index[mask.fillna(False)].dayofyear
+    max_run = current = previous = 0
+    for day in sorted(set(days)):
+        current = current + 1 if day == previous + 1 else 1
+        max_run = max(max_run, current)
+        previous = day
     return max_run
 
 
@@ -362,7 +359,7 @@ def consecutive_dry_days(
     by_year: dict[int, int] = {}
 
     for year, group in dry.groupby(dry.index.year):
-        by_year[int(year)] = _max_consecutive(group.values)
+        by_year[int(year)] = _max_consecutive(group)
 
     if not by_year:
         return CDDResult(max_cdd=0, mean_cdd=0.0, by_year={})
@@ -397,7 +394,7 @@ def consecutive_wet_days(
     by_year: dict[int, int] = {}
 
     for year, group in wet.groupby(wet.index.year):
-        by_year[int(year)] = _max_consecutive(group.values)
+        by_year[int(year)] = _max_consecutive(group)
 
     if not by_year:
         return CWDResult(max_cwd=0, mean_cwd=0.0, by_year={})
