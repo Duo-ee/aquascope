@@ -168,6 +168,35 @@ class TestBaseflowIndex:
 class TestRecessionConstant:
     """Tests for recession_constant."""
 
+    @pytest.mark.parametrize("omit_day", [False, True], ids=["nan", "absent-date"])
+    def test_missing_day_splits_exponential_decay(self, omit_day):
+        q = _constant_series(30.0, 370)
+        q.iloc[:11] = 30 * np.exp(-0.2 * np.arange(11))
+        q.iloc[5] = np.nan
+        if omit_day:
+            q = q.dropna()
+
+        # Each five-day stretch has the same decay rate. Joining them
+        # would compress the elapsed time and overestimate that rate.
+        assert compute_signatures(q).mean_recession_constant == pytest.approx(0.2)
+
+    def test_short_runs_do_not_combine_across_gap(self):
+        days = pd.period_range("2024-02-26", periods=7, freq="D").delete(3)
+        q = pd.Series([6, 5, 4, 3, 2, 1], index=days)
+
+        assert recession_constant(q, min_length=5) == 0.0
+
+    def test_undated_series_keeps_missing_rows_as_breaks(self):
+        q = pd.Series([6, 5, 4, np.nan, 3, 2, 1])
+
+        assert recession_constant(q, min_length=5) == 0.0
+
+    def test_recession_uses_local_calendar_days_across_dst(self):
+        dates = pd.date_range("2024-03-08 19:30", periods=5, tz="America/New_York")
+        q = pd.Series(30 * np.exp(-0.2 * np.arange(5)), index=dates)
+
+        assert recession_constant(q) == pytest.approx(0.2)
+
     def test_recession_constant_positive(self):
         """Recession constant should be positive for decaying flow."""
         # Create an exponentially decaying series with some noise

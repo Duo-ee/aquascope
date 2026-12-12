@@ -286,10 +286,11 @@ def baseflow_index_simple(discharge: pd.Series) -> float:
 
 
 def recession_constant(discharge: pd.Series, min_length: int = 5) -> float:
-    """Mean recession constant from all recession segments.
+    """Median recession constant from all qualifying recession segments.
 
     A recession segment is a run of consecutive days where discharge
-    decreases.  For each segment of at least *min_length* days the
+    decreases. Missing days break the run, whether the observation is
+    absent or NaN. For each segment of at least *min_length* days the
     exponential decay rate *k* is estimated by linear regression of
     ``ln(Q)`` against time.  The median *k* across all segments is
     returned.
@@ -302,13 +303,24 @@ def recession_constant(discharge: pd.Series, min_length: int = 5) -> float:
     Returns:
         Median recession constant *k* (day⁻¹, positive).
     """
-    q = discharge.dropna().values.astype(float)
+    valid = discharge.dropna()
+    q = valid.values.astype(float)
     n = len(q)
+
+    dates = valid.index
+    if isinstance(dates, pd.PeriodIndex):
+        dates = dates.to_timestamp()
+    if isinstance(dates, pd.DatetimeIndex):
+        # Local calendar days stay consecutive across daylight saving changes.
+        days = dates.tz_localize(None).to_numpy(dtype="datetime64[D]")
+        consecutive = np.diff(days) == np.timedelta64(1, "D")
+    else:
+        consecutive = np.diff(np.flatnonzero(discharge.notna())) == 1
 
     segments: list[np.ndarray] = []
     start = 0
     for i in range(1, n):
-        if q[i] >= q[i - 1]:
+        if not consecutive[i - 1] or q[i] >= q[i - 1]:
             if i - start >= min_length:
                 seg = q[start:i]
                 if seg.min() > 0:
