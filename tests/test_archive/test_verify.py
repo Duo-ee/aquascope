@@ -92,6 +92,18 @@ def test_pairs_join_on_station_and_the_value_date_with_positive_flows_only():
     assert len(p) == 5 and set(p["month"]) == {"2026-10"}
 
 
+@pytest.mark.parametrize("invalid", [None, "", "2026-02-30"])
+def test_missing_or_invalid_dates_cannot_pair(invalid):
+    day = "2026-10-02"
+    issued = pd.DataFrame([_issued_row("geoglows", "A", "2026-10-01", d, 1, 10.0, corrected=None)
+                           for d in [invalid, day]])
+    status = _status(day, [("A", invalid, 100.0), ("A", f"{day}T00:30:00+08:00", 10.0)])
+    pairs = vf.pair(issued, vf.observations(status))
+    assert pairs["valid_date"].tolist() == [day]
+    pooled = _one(vf.score(pairs, min_pairs=2), "geoglows", "raw", 1)
+    assert pooled["n_pairs"] == 1 and not pooled["enough_pairs"] and pooled["factor"] == 1.0
+
+
 def test_nothing_to_pair_gives_an_empty_table():
     assert vf.pair(ISSUED, vf.observations(pd.DataFrame())).empty
     assert vf.score(pd.DataFrame()).empty

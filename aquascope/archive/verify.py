@@ -181,7 +181,9 @@ def pair(issued: pd.DataFrame, obs: pd.DataFrame) -> pd.DataFrame:
     df = issued.copy()
     df["station_id"] = df["station_id"].astype(str)
     df["valid_date"] = df["valid_date"].astype(str).str[:10]
-    out = df.merge(obs, on=KEYS, how="inner")
+    # Exclude invalid day keys before joining: pandas can match missing dates to each other.
+    valid = pd.to_datetime(obs["valid_date"], format="%Y-%m-%d", errors="coerce").notna()
+    out = df.merge(obs[valid], on=KEYS, how="inner")
     out = out[_positive_finite(out["observed"].to_numpy(float, na_value=np.nan))].copy()
     out["lead_day"] = pd.to_numeric(out["lead_day"], errors="coerce").astype("Int64")
     out = out[out["lead_day"].notna()]
