@@ -152,6 +152,37 @@ class TestHeatWaveIndex:
         result = heat_wave_index(self.tmax, threshold_percentile=90, min_duration=3)
         assert len(result.events) == result.n_events
 
+    def test_missing_date_breaks_a_heat_wave(self):
+        days = pd.date_range("2024-07-01", periods=10).delete(6)
+        tmax = pd.Series([20.0] * 4 + [33.0, 38.0, 34.0, 35.0, 36.0], index=days)
+        result = heat_wave_index(tmax, threshold_percentile=40)
+        assert result.n_events == 1
+        assert result.max_duration == 3
+        assert (result.events[0].start, result.events[0].end) == (days[6], days[8])
+        assert result == heat_wave_index(tmax.asfreq("D"), threshold_percentile=40)
+
+    def test_unsorted_local_days_across_dst(self):
+        days = pd.date_range("2024-03-06", periods=7, tz="America/New_York")
+        tmax = pd.Series([20.0] * 4 + [30.0, 33.0, 31.0], index=days)
+        result = heat_wave_index(tmax.iloc[[6, 2, 5, 0, 1, 4, 3]], threshold_percentile=50)
+        assert result.max_duration == 3
+        assert (result.events[0].start, result.events[0].end) == (days[4], days[6])
+        assert result.mean_intensity == 13.0
+
+    def test_duplicate_day_counts_once_and_uses_its_maximum(self):
+        days = pd.date_range("2023-12-27", periods=7)
+        tmax = pd.Series([20.0] * 4 + [30.0, 33.0, 31.0], index=days)
+        repeated = pd.concat([tmax, pd.Series([28.0], index=[days[-1]])])
+        result = heat_wave_index(repeated, threshold_percentile=50)
+        assert result.max_duration == 3
+        assert result == heat_wave_index(tmax, threshold_percentile=50)
+
+    def test_nullable_temperatures_break_a_run(self):
+        days = pd.date_range("2024-07-01", periods=8)
+        tmax = pd.Series([20.0] * 4 + [30.0, pd.NA, 32.0, 31.0], index=days, dtype="Float64")
+        assert heat_wave_index(tmax, threshold_percentile=50).n_events == 0
+        assert heat_wave_index(tmax.iloc[5:6]).n_events == 0
+
 
 class TestConsecutiveDryDays:
     def setup_method(self):

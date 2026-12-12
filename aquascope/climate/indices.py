@@ -279,7 +279,8 @@ def heat_wave_index(
 
     A heat wave is defined as *min_duration* or more consecutive days
     where daily maximum temperature exceeds the *threshold_percentile*
-    of the full record.
+    of the full record. Missing days break a heat wave. If a local
+    calendar day occurs more than once, only its maximum is used.
 
     Parameters
     ----------
@@ -295,19 +296,31 @@ def heat_wave_index(
     HeatWaveResult
         Count, durations, intensities, and individual events.
     """
-    threshold = np.percentile(tmax.dropna().values, threshold_percentile)
-    above = tmax > threshold
+    gaps = None
+    if isinstance(tmax.index, pd.DatetimeIndex):
+        tmax = tmax.loc[tmax.index.notna()].sort_index()
+        # Compare local dates. Elapsed time between days can change with DST.
+        days = tmax.index.tz_localize(None).normalize()
+        if days.has_duplicates:
+            # Keep the original timezone and the first label on each day.
+            tmax = tmax.groupby(days).transform("max").loc[~days.duplicated()]
+            days = days.drop_duplicates()
+        gaps = np.diff(days) != np.timedelta64(1, "D")
+
+    vals = tmax.to_numpy(dtype=float, na_value=np.nan)
+    threshold = np.nan if np.isnan(vals).all() else np.nanpercentile(vals, threshold_percentile)
+    above = vals > threshold
 
     events: list[HeatWaveEvent] = []
     i = 0
     idx = tmax.index
-    vals = tmax.values.astype(float)
     n = len(tmax)
 
     while i < n:
-        if above.iloc[i]:
+        if above[i]:
             start = i
-            while i < n and above.iloc[i]:
+            i += 1
+            while i < n and above[i] and (gaps is None or not gaps[i - 1]):
                 i += 1
             duration = i - start
             if duration >= min_duration:
