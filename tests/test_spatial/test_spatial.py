@@ -313,6 +313,29 @@ class TestComputeCatchmentStats:
 
 
 class TestStationsToCatchments:
+    def test_use_containing_cell_before_snapping(self):
+        dem = _make_dem(_sloped_dem(4, 4), cellsize=1.0)
+        fdir = flow_direction_d8(dem)
+        stations = [
+            {"station_id": "centre", "longitude": 1.5, "latitude": 2.5},
+            {"station_id": "corner", "longitude": 3.75, "latitude": 0.25},
+        ]
+
+        results = stations_to_catchments(stations, dem, fdir, flow_accumulation(fdir), snap_distance=0)
+
+        assert [(s["station_id"], ws.pour_point) for s, ws in results] == [
+            ("centre", (1, 1)),
+            ("corner", (3, 3)),
+        ]
+
+    @pytest.mark.parametrize(("lon", "lat"), [(-0.25, 2.0), (1.0, 4.25)])
+    def test_skip_stations_just_outside_dem(self, lon, lat):
+        dem = _make_dem(_sloped_dem(4, 4), cellsize=1.0)
+        fdir = flow_direction_d8(dem)
+        stations = [{"station_id": "outside", "longitude": lon, "latitude": lat}]
+
+        assert stations_to_catchments(stations, dem, fdir, flow_accumulation(fdir)) == []
+
     def test_batch_delineation(self):
         elev = _v_valley_dem(11, 11)
         dem = _make_dem(elev, cellsize=30.0)

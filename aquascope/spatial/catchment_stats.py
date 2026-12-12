@@ -164,7 +164,8 @@ def _lonlat_to_rowcol(lon: float, lat: float, dem: DEMData) -> tuple[int, int]:
     if dem.transform is not None:
         inv = ~dem.transform
         col_f, row_f = inv * (lon, lat)
-        return int(round(row_f)), int(round(col_f))
+        # The inverse transform measures from pixel corners.
+        return math.floor(row_f), math.floor(col_f)
     return int(round(lat)), int(round(lon))
 
 
