@@ -36,6 +36,47 @@ class TestModelMap:
 
 
 class TestBaseHydroModel:
+    @pytest.mark.parametrize(
+        ("target", "columns", "expected"),
+        [
+            ("flow", ["value", "flow"], [2.0, 4.0]),
+            ("flow", ["rain", "flow"], [2.0, 4.0]),
+            ("value", ["flow", "value"], [8.0, 9.0]),
+            ("value", ["flow", "rain"], [2.0, 4.0]),
+        ],
+    )
+    def test_target_for_fit_and_evaluation(self, target, columns, expected):
+        from aquascope.models.base import BaseHydroModel
+
+        class RepeatModel(BaseHydroModel):
+            def fit(self, df, **kwargs):
+                self.history = self._prepare_series(df)
+                self._is_fitted = True
+                return self
+
+            def predict(self, horizon=7, **kwargs):
+                return pd.DataFrame({"yhat": self.history.iloc[-horizon:].values})
+
+        df = pd.DataFrame(
+            {"flow": [2.0, 4.0], "value": [8.0, 9.0], "rain": [1.0, 3.0]},
+            index=pd.date_range("2020-01-01", periods=2),
+        )[columns]
+        model = RepeatModel(target_variable=target).fit(df)
+        assert model.predict(2)["yhat"].tolist() == expected
+        test = df.set_axis(pd.date_range("2020-01-03", periods=2))
+        assert model.evaluate(test)["rmse"] == 0.0
+
+    def test_missing_named_target(self):
+        from aquascope.models.statistical import SPIModel
+
+        df = _make_ts(10)
+        model = SPIModel(target_variable="rain")
+        with pytest.raises(ValueError, match="rain"):
+            model.fit(df)
+        model.fit(df.rename(columns={"value": "rain"}))
+        with pytest.raises(ValueError, match="rain"):
+            model.evaluate(df)
+
     def test_metrics(self):
         from aquascope.models.base import BaseHydroModel
 

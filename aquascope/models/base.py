@@ -28,7 +28,8 @@ class BaseHydroModel(abc.ABC):
     Parameters
     ----------
     target_variable : str
-        Column name to use as the prediction target.
+        Column to use for training and evaluation. The default ``"value"``
+        falls back to the first column if absent. Other names must exist.
     """
 
     MODEL_ID: str = "base"
@@ -66,7 +67,7 @@ class BaseHydroModel(abc.ABC):
         if not self._is_fitted:
             raise RuntimeError("Model must be fitted before evaluation")
 
-        y_true = df["value"].values if "value" in df.columns else df.iloc[:, 0].values
+        y_true = self._target_series(df).values
         pred = self.predict(horizon=len(y_true))
         y_pred = pred["yhat"].values[: len(y_true)]
         return self._compute_metrics(y_true, y_pred)
@@ -103,9 +104,17 @@ class BaseHydroModel(abc.ABC):
             "n_samples": len(y_true),
         }
 
+    def _target_series(self, df: pd.DataFrame) -> pd.Series:
+        """Select the target without changing row order or dropping missing values."""
+        if self.target_variable in df.columns:
+            return df[self.target_variable]
+        if self.target_variable == "value" and len(df.columns):
+            return df.iloc[:, 0]
+        raise ValueError(f"Target column {self.target_variable!r} not found")
+
     def _prepare_series(self, df: pd.DataFrame) -> pd.Series:
         """Extract the target column and ensure a sorted datetime index."""
-        series = df["value"] if "value" in df.columns else df.iloc[:, 0]
+        series = self._target_series(df).copy(deep=False)
         series.index = pd.to_datetime(series.index)
         series = series.sort_index().dropna()
         self._training_dates = series.index

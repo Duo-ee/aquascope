@@ -23,6 +23,7 @@ All notable changes to AquaScope are documented here.
   (first user: Brazil ANA RNQA, #346). It is kept apart from `WaterQualitySample`, so the WHO screen and WQI code never
   read an annual mean as a single reading.
 - **A regression test for the weekly harvest's two silent failures** (#449, after #603). `tests/test_ci/test_harvest_publish.py` reads `harvest.yml` and fails when a step before the publish loses `continue-on-error` (a timeout would again skip the publish, as on 2026-09-21), or when "Fail when a scheduled run published nothing" stops running on `always()`, stops being limited to scheduled runs with a token, stops treating a skipped publish as not published, or no longer exits 1.
+- Forecast models now use `target_variable` for training and evaluation, and report a missing named target instead of silently using another column.
 
 ## [1.5.0] - 2026-12-06
 
