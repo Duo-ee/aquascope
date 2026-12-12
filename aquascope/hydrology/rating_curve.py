@@ -357,7 +357,7 @@ def predict_discharge(result: RatingCurveResult, stage: np.ndarray | pd.Series) 
     """Predict discharge from stage using a fitted rating curve.
 
     For segmented curves the appropriate segment is selected for each
-    stage value.
+    stage value. Missing stages yield NaN discharge.
 
     Parameters:
         result: Fitted :class:`RatingCurveResult`.
@@ -371,7 +371,8 @@ def predict_discharge(result: RatingCurveResult, stage: np.ndarray | pd.Series) 
     if result.segments is None:
         return _power_law(stage_arr, result.a, result.b, result.h0)
 
-    predicted = np.empty_like(stage_arr)
+    # NaN stages fall outside every segment, including the extrapolation masks.
+    predicted = np.full_like(stage_arr, np.nan)
     for i, seg in enumerate(result.segments):
         if i < len(result.segments) - 1:
             mask = (stage_arr >= seg.stage_min) & (stage_arr < seg.stage_max)

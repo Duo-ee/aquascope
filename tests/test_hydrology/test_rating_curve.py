@@ -180,6 +180,30 @@ class TestSegmentedCurve:
         predicted = predict_discharge(result, stage)
         np.testing.assert_allclose(predicted, discharge, rtol=0.20)
 
+    def test_missing_stages_in_segmented_predictions(self):
+        """Gaps stay missing in discharge, its uncertainty bounds and daily runoff."""
+        from aquascope.hydrology.rating_curve import (
+            fit_segmented_rating_curve,
+            predict_discharge,
+            rating_curve_uncertainty,
+        )
+        from aquascope.hydrology.streamflow import stage_to_runoff
+
+        stage, discharge, bp = self._make_two_segment_data()
+        result = fit_segmented_rating_curve(stage, discharge, breakpoints=[bp])
+        dates = pd.date_range("2020-01-01", periods=6)
+        levels = pd.Series([np.nan, 1.0, np.nan, bp, 6.5, np.nan], index=dates)
+        valid = levels.notna()
+        expected = np.full(len(levels), np.nan)
+        expected[valid] = predict_discharge(result, levels[valid])
+
+        np.testing.assert_allclose(predict_discharge(result, levels), expected)
+        for bound in rating_curve_uncertainty(result, levels.to_numpy()):
+            np.testing.assert_array_equal(np.isnan(bound), ~valid)
+        runoff = stage_to_runoff(result, levels, catchment_area_km2=100.0)
+        pd.testing.assert_index_equal(runoff.index, dates)
+        np.testing.assert_allclose(runoff, expected * 0.864)
+
 
 class TestUncertainty:
     """Tests for rating_curve_uncertainty."""
