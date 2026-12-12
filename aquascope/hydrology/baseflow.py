@@ -7,13 +7,15 @@ Implements two widely-used recursive digital filters:
 - **Eckhardt** (2005) — two-parameter filter that accounts for the
   maximum baseflow index (BFI_max).
 
-Both filters operate on a daily discharge series and return a DataFrame
-with ``total``, ``baseflow``, and ``quickflow`` columns.
+Each method operates on a daily discharge series and returns a DataFrame
+with ``total``, ``baseflow``, and ``quickflow`` columns. Missing calendar days
+separate independent runs. The BFI is computed over all observed flows.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -42,6 +44,40 @@ class BaseflowResult:
     method: str
 
 
+def _separate_runs(
+    discharge: pd.Series,
+    method: str,
+    separate: Callable[[np.ndarray], tuple[np.ndarray, np.ndarray]],
+) -> BaseflowResult:
+    """Filter in date order without carrying state across unobserved days."""
+    observed = discharge.dropna()
+    q = observed.to_numpy(dtype=float)
+    if not len(q):
+        empty = pd.DataFrame({"total": [], "baseflow": [], "quickflow": []})
+        return BaseflowResult(df=empty, bfi=0.0, method=method)
+
+    if isinstance(observed.index, pd.DatetimeIndex):
+        # Count local calendar days, including across daylight-saving changes.
+        days = observed.index.tz_localize(None).normalize()
+        order = days.argsort(kind="stable")
+        steps = np.diff(days[order])
+        # An undated observation has no known neighbour on either side.
+        breaks = np.flatnonzero((steps > np.timedelta64(1, "D")) | np.isnat(steps)) + 1
+        baseflow, quickflow = np.empty_like(q), np.empty_like(q)
+        for run in np.split(order, breaks):
+            # Scatter back to the original rows, even for an unsorted record.
+            baseflow[run], quickflow[run] = separate(q[run])
+    else:
+        baseflow, quickflow = separate(q)
+
+    result_df = pd.DataFrame(
+        {"total": q, "baseflow": baseflow, "quickflow": quickflow}, index=observed.index
+    )
+    bfi = float(baseflow.sum() / q.sum()) if q.sum() > 0 else 0.0
+    logger.info("%s: BFI=%.3f", method, bfi)
+    return BaseflowResult(df=result_df, bfi=bfi, method=method)
+
+
 def lyne_hollick(
     discharge: pd.Series,
     *,
@@ -64,12 +100,11 @@ def lyne_hollick(
     -------
     A :class:`BaseflowResult` with separated components and BFI.
     """
-    q = discharge.dropna().values.astype(float).copy()
-    n = len(q)
-    if n == 0:
-        empty = pd.DataFrame({"total": [], "baseflow": [], "quickflow": []})
-        return BaseflowResult(df=empty, bfi=0.0, method="lyne_hollick")
+    return _separate_runs(discharge, "lyne_hollick", lambda q: _lyne_hollick(q, alpha, n_passes))
 
+
+def _lyne_hollick(q: np.ndarray, alpha: float, n_passes: int) -> tuple[np.ndarray, np.ndarray]:
+    n = len(q)
     qf = np.zeros(n)
 
     for pass_num in range(n_passes):
@@ -83,18 +118,7 @@ def lyne_hollick(
             qf[i] = max(0.0, qf[i])
             qf[i] = min(qf[i], q[i])
 
-    baseflow = q - qf
-    baseflow = np.clip(baseflow, 0, q)
-
-    idx = discharge.dropna().index
-    result_df = pd.DataFrame(
-        {"total": q, "baseflow": baseflow, "quickflow": qf},
-        index=idx,
-    )
-
-    bfi = float(baseflow.sum() / q.sum()) if q.sum() > 0 else 0.0
-    logger.info("Lyne-Hollick: BFI=%.3f, alpha=%.3f, %d passes", bfi, alpha, n_passes)
-    return BaseflowResult(df=result_df, bfi=bfi, method="lyne_hollick")
+    return np.clip(q - qf, 0, q), qf
 
 
 def eckhardt(
@@ -121,12 +145,11 @@ def eckhardt(
     -------
     A :class:`BaseflowResult` with separated components and BFI.
     """
-    q = discharge.dropna().values.astype(float).copy()
-    n = len(q)
-    if n == 0:
-        empty = pd.DataFrame({"total": [], "baseflow": [], "quickflow": []})
-        return BaseflowResult(df=empty, bfi=0.0, method="eckhardt")
+    return _separate_runs(discharge, "eckhardt", lambda q: _eckhardt(q, alpha, bfi_max))
 
+
+def _eckhardt(q: np.ndarray, alpha: float, bfi_max: float) -> tuple[np.ndarray, np.ndarray]:
+    n = len(q)
     bf = np.zeros(n)
     bf[0] = min(q[0], q[0] * bfi_max)
 
@@ -137,17 +160,8 @@ def eckhardt(
         bf[i] = min(bf[i], q[i])
         bf[i] = max(bf[i], 0.0)
 
-    quickflow = q - bf
+    return bf, q - bf
 
-    idx = discharge.dropna().index
-    result_df = pd.DataFrame(
-        {"total": q, "baseflow": bf, "quickflow": quickflow},
-        index=idx,
-    )
-
-    bfi = float(bf.sum() / q.sum()) if q.sum() > 0 else 0.0
-    logger.info("Eckhardt: BFI=%.3f, alpha=%.3f, BFI_max=%.2f", bfi, alpha, bfi_max)
-    return BaseflowResult(df=result_df, bfi=bfi, method="eckhardt")
 
 def ukih(
     discharge: pd.Series,
@@ -179,13 +193,11 @@ def ukih(
     Institute of Hydrology (1980). Low Flow Studies Report No. 1.
     Wallingford, UK.
     """
-    q = discharge.dropna().values.astype(float).copy()
-    idx = discharge.dropna().index
-    n = len(q)
+    return _separate_runs(discharge, "ukih", lambda q: _ukih(q, block_size))
 
-    if n == 0:
-        empty = pd.DataFrame({"total": [], "baseflow": [], "quickflow": []})
-        return BaseflowResult(df=empty, bfi=0.0, method="ukih")
+
+def _ukih(q: np.ndarray, block_size: int) -> tuple[np.ndarray, np.ndarray]:
+    n = len(q)
 
     # Step 1: divide into non-overlapping blocks; record each block's
     # minimum value and its position in the full series.
@@ -228,16 +240,4 @@ def ukih(
     # Step 4: cap baseflow at observed total flow and ensure non-negative.
     baseflow = np.clip(baseflow, 0.0, q)
 
-    quickflow = q - baseflow
-
-    result_df = pd.DataFrame(
-        {"total": q, "baseflow": baseflow, "quickflow": quickflow},
-        index=idx,
-    )
-
-    bfi = float(baseflow.sum() / q.sum()) if q.sum() > 0 else 0.0
-    logger.info(
-        "UKIH: BFI=%.3f, block_size=%d, %d turning points",
-        bfi, block_size, len(turning_positions),
-    )
-    return BaseflowResult(df=result_df, bfi=bfi, method="ukih")
+    return baseflow, q - baseflow

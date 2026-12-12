@@ -28,6 +28,50 @@ def _make_discharge(years: int = 5, seed: int = 42) -> pd.Series:
     return pd.Series(q, index=dates, name="discharge")
 
 
+@pytest.mark.parametrize("method", ["lyne_hollick", "eckhardt", "ukih"])
+@pytest.mark.parametrize("explicit_gap", [False, True])
+def test_daily_filters_restart_after_an_outage(method, explicit_gap):
+    from aquascope import hydrology
+
+    separate = getattr(hydrology, method)
+    early = pd.Series([2.0, 8.0, 3.0], index=pd.date_range("2024-02-26", periods=3))
+    late = pd.Series([40.0, 27.0, 33.0, 24.0], index=pd.date_range("2024-03-01", periods=4))
+    flow = pd.concat([early, late])
+    if explicit_gap:
+        flow = flow.asfreq("D")
+
+    result = separate(flow)
+    expected = pd.concat([separate(early).df, separate(late).df])
+    pd.testing.assert_frame_equal(result.df, expected)
+    assert result.bfi == pytest.approx(expected.baseflow.sum() / expected.total.sum())
+
+
+@pytest.mark.parametrize("method", ["lyne_hollick", "eckhardt", "ukih"])
+def test_daily_filters_restore_row_order_and_isolate_undated_readings(method):
+    from aquascope import hydrology
+
+    separate = getattr(hydrology, method)
+    dated = pd.Series([3.0, 42.0, 12.0], index=pd.date_range("2024-03-01", periods=3))
+    undated = pd.Series([1.0], index=pd.DatetimeIndex([pd.NaT]))
+    order = [2, 3, 0, 1]
+    result = separate(pd.concat([dated, undated]).iloc[order])
+    expected = pd.concat([separate(dated).df, separate(undated).df]).iloc[order]
+    pd.testing.assert_frame_equal(result.df, expected)
+
+
+@pytest.mark.parametrize("method", ["lyne_hollick", "eckhardt", "ukih"])
+def test_daily_filters_keep_local_days_across_dst(method):
+    from aquascope import hydrology
+
+    separate = getattr(hydrology, method)
+    days = pd.date_range("2024-11-01", periods=7, tz="America/New_York")
+    flow = pd.Series([2.0, 8.0, 3.0, 40.0, 27.0, 33.0, 24.0], index=days)
+    expected = separate(flow.reset_index(drop=True)).df
+    result = separate(flow)
+    pd.testing.assert_frame_equal(result.df.reset_index(drop=True), expected)
+    assert result.df.index.equals(days)
+
+
 class TestLyneHollick:
     """Edge cases for the Lyne-Hollick recursive digital filter."""
 
