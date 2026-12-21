@@ -35,6 +35,17 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - name: Construct every collector with only core dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/core"
+          "$RUNNER_TEMP/core/bin/python" -m pip install -e .
+          "$RUNNER_TEMP/core/bin/python" - <<'PY'
+          from aquascope.registry import build_collector, source_keys
+
+          for key in source_keys():
+              print(key)
+              build_collector(key)
+          PY
       # Linux runners have no GPU; avoid downloading the CUDA wheel bundle.
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -e ".[dev,all]"
