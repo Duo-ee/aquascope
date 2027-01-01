@@ -388,6 +388,60 @@ def test_gauge_flow_reader_requires_a_usable_cms_record(monkeypatch):
         fs.gauge_flow_series("usgs", "one")
 
 
+def test_gauge_flow_choice_peak_and_event_keep_station_date_and_units(monkeypatch):
+    recorded = pd.Series(
+        [12.5, 31.25, 18.0, 9.0, 8.0],
+        index=pd.to_datetime(["2024-02-01", "2024-02-03", "2024-02-05", "2024-02-20", "2024-02-21"]),
+    )
+    monkeypatch.setattr("aquascope.explore.fetch_series", lambda *args, **kwargs: {
+        "series": recorded, "variable": "discharge", "unit": "m3/s",
+        "note": "From the AquaScope archive (daily discharge).",
+    })
+    peak = fs.gauge_flow_choice("usgs", "USGS-01234567", name="River at Town", flow="peak")
+    assert peak["choice"] == {"flow_cms": 31.25}
+    assert peak["words"] == "the River at Town gauge record peak, 31.2 m³/s on 03 Feb 2024"
+    assert peak["station"]["station_id"] == "USGS-01234567" and peak["unit"] == "m3/s"
+
+    event = fs.gauge_flow_choice(
+        "usgs", "USGS-01234567", name="River at Town", flow="event", start="2024-02-01", end="2024-02-05",
+    )
+    assert event["choice"]["series"]["q"] == [12.5, 31.25, 18.0]
+    assert "River at Town" in event["words"] and "m³/s" in event["words"]
+    assert event["start"].startswith("2024-02-01") and event["end"].startswith("2024-02-05")
+
+    around = fs.gauge_flow_choice("usgs", "USGS-01234567", name="River at Town", flow="event")
+    assert around["q"] == [12.5, 31.25, 18.0]
+    with pytest.raises(ValueError, match="peak or event"):
+        fs.gauge_flow_choice("usgs", "USGS-01234567", flow="guess")
+    with pytest.raises(ValueError, match="both start and end"):
+        fs.gauge_flow_choice("usgs", "USGS-01234567", flow="event", start="2024-02-01")
+
+
+def test_flood_reach_can_take_a_gauge_peak(monkeypatch):
+    seen = {}
+
+    def fake_choice(*args, **kwargs):
+        seen["choice"] = kwargs
+        return {"choice": {"flow_cms": 31.25}, "words": "the River at Town gauge record peak, 31.2 m³/s on 03 Feb 2024",
+                "start": "2024-02-03T00:00:00"}
+
+    monkeypatch.setattr(fs, "gauge_flow_choice", fake_choice)
+    monkeypatch.setattr(fs, "plan_window", lambda *a, **k: {"window": {"x0": 0, "y0": 0, "nx": 1, "ny": 1, "zoom": 1}})
+    monkeypatch.setattr(fs, "terrain_window", lambda *a, **k: {"z": [0.0]})
+    monkeypatch.setattr(fs, "prepare_grid",
+                        lambda plan, z, choice, coarse=False: seen.setdefault("grid_choice", choice) or
+                        {"window": plan["window"]})
+    monkeypatch.setattr(fs, "run_grid", lambda *a, **k: {"h_max": [0.0], "t_s": 0})
+    monkeypatch.setattr(fs, "run_summary", lambda g, res: {"flow_cms": 31.25})
+
+    out = fs.flood_reach(1, gauge_flow="peak", gauge_source="usgs", gauge_station_id="USGS-01234567",
+                         gauge_name="River at Town")
+    assert seen["grid_choice"]["flow_cms"] == 31.25
+    assert out["summary"]["flow_cms"] == 31.25
+    with pytest.raises(ValueError, match="gauge_source"):
+        fs.flood_reach(1, gauge_flow="peak")
+
+
 def test_a_run_on_the_valley_reaches_steady_state_and_writes_its_files(tmp_path):
     from aquascope.io.mesh import read_mesh
     from aquascope.mesh_views import mesh_lenses
@@ -531,14 +585,25 @@ def test_ask_the_map_flood_reach_is_read_checked_and_said():
         {"type": "flood_reach", "at": "here", "return_period": 100.0}]
     assert mc.parse_command("flood this river with the forecast peak", today="2026-10-27")["actions"][0]["flow"] == \
         "forecast_peak"
+    assert mc.parse_command("flood this river with the gauge peak", today="2026-10-27")["actions"][0]["flow"] == \
+        "gauge_peak"
+    event = mc.parse_command("flood here with a past event at the gauge from 2024-02-01 to 2024-02-10",
+                             today="2026-10-27")["actions"][0]
+    assert event["flow"] == "gauge_event" and event["start"] == "2024-02-01" and event["end"] == "2024-02-10"
     assert mc.parse_command("flood depth on", today="2026-10-27")["actions"][0]["type"] == "set_layer"
     ok, why = mc.validate_action({"type": "flood_reach", "lat": 52.06, "lon": -2.21})
     assert why is None and ok["return_period"] == 100.0
     assert "return_period" in mc.validate_action({"type": "flood_reach", "at": "here", "return_period": 1000})[1]
     assert "flow must be" in mc.validate_action({"type": "flood_reach", "at": "here", "flow": "guess"})[1]
     assert mc.validate_action({"type": "flood_reach"})[1].startswith("flood_reach needs")
+    assert "both start and end" in mc.validate_action(
+        {"type": "flood_reach", "at": "here", "flow": "gauge_event", "start": "2024-02-01"})[1]
+    gauged, why = mc.validate_action({"type": "flood_reach", "at": "here", "flow": "gauge_peak"})
+    assert why is None and gauged["flow"] == "gauge_peak"
     assert mc.describe_action({"type": "flood_reach", "at": "here", "return_period": 10}) == \
         "Flood the selected river at the 10-year flow"
+    assert mc.describe_action({"type": "flood_reach", "at": "here", "flow": "gauge_peak"}) == \
+        "Flood the selected river at the gauge's record peak"
     assert "flood_reach" in mc.model_prompt("flood it")["system"] if isinstance(mc.model_prompt("flood it"), dict) \
         else "flood_reach" in str(mc.model_prompt("flood it"))
 

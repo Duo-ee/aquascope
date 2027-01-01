@@ -18,12 +18,15 @@ does not show unless you draw them ([levees and breaches](#levees-and-breaches))
    frames the water and the time bar steps through the run.
 2. **Pick another flow** in the panel docked at the side (a sheet on a phone): the 2-, 10-, 25-, 50- or 100-year
    flow (each with its m³/s), GEOGLOWS's forecast peak, a number, or a hydrograph: the 15-day forecast, or the wave
-   Route it would send down the river. Each says its m³/s at this reach and where it comes from.
+   Route it would send down the river. When a discharge gauge is within 50 km of the reach, the panel also offers
+   that gauge's record peak and a past event (a date window, or a fortnight around the record peak). Each says its
+   m³/s at this reach and where it comes from.
 3. **Look closer**: hazard H1 to H6, arrival, a section and what gets flooded open the run in the flood views of
    [model results on the map](explorer.md) (#619 to #622). **Compare** puts two runs side by side with a swipe.
 
 Ask the map does the same from words: "flood Upton upon Severn at the 100-year flow", "flood here with 500 m3/s",
-"flood this river with the forecast peak". Every run is in the action log, and undo takes it back.
+"flood this river with the forecast peak", "flood this river with the gauge peak". Every run is in the action log,
+and undo takes it back.
 
 ![The flow picker and how the run went](img/floodsim/severn-picker.jpg)
 
@@ -256,13 +259,15 @@ twice as large (a quarter of the cells) and caps a steady run at 48 hours; the p
 ## The three faces
 
 - **The Explorer**: Flood it on a reach's card, the panel, the flood views and the swipe.
-- **The CLI**: `aquascope flood RIVER_ID` (or `--at LAT LON`), with `--rp` (years), `--flow` (m³/s) or `--forecast`,
+- **The CLI**: `aquascope flood RIVER_ID` (or `--at LAT LON`), with `--rp` (years), `--flow` (m³/s), `--forecast`,
+  or `--gauge SOURCE/STATION_ID --gauge-flow peak|event` (`--start` and `--end` for an event),
   `--hours` for the cap, and `--fine` for the GPU grid (by default the worker's, so numpy finishes in a few minutes).
   It writes the largest depth as a GeoTIFF (EPSG:3857), the run as a UGRID NetCDF that `aquascope mesh` and the
   Explorer's model viewer read, and a summary JSON.
 - **MCP**: the tool `flood_reach`, the same arguments and summary, and the files with `out_dir`.
 - **Ask the map**: the `flood_reach` action. The model picks the reach and the flow (a return period, a flow it was
-  given, the forecast peak, the forecast or Route it's wave); the code computes the flood.
+  given, the forecast peak, the forecast, Route it's wave, the nearest gauge's record peak or a past event at that
+  gauge); the code computes the flood.
 
 - **Levees and breaches**: `aquascope flood RIVER_ID --levee levee.geojson --crest 15.1 [--breach gap.geojson]`, and
   the same `levee`, `crest`, `breach` and `invert` arguments of `flood_reach`; Ask the map's `draw_levee` and

@@ -66,9 +66,10 @@ ROUTE_SHAPES = ("triangle", "block")
 ROUTE_LIMITS = {"peak_cms": (0.0, 1_000_000.0), "return_period": (2.0, 500.0), "duration_h": (0.0, 720.0)}
 #: The flood routed when the words give no size: the 10-year flow of the reach (floodsim.design_flow).
 ROUTE_DEFAULT_RP = 10.0
-#: Flood it (#658): the flows a flood_reach action may name besides a return period or a number: GEOGLOWS's
-#: forecast peak, its 15-day forecast as a hydrograph, or Route it's wave; and the return period when none is said.
-FLOOD_FLOWS = ("forecast_peak", "forecast", "route")
+#: Flood it (#658, #868): the flows a flood_reach action may name besides a return period or a number: GEOGLOWS's
+#: forecast peak, its 15-day forecast as a hydrograph, Route it's wave, or the nearest gauge's record peak or a
+#: past event; and the return period when none is said.
+FLOOD_FLOWS = ("forecast_peak", "forecast", "route", "gauge_peak", "gauge_event")
 FLOOD_DEFAULT_RP = 100.0
 FLOOD_RETURN_PERIODS = (2.0, 500.0)
 #: Levees and breaches on Flood it's grid (#663): a line of at most this many points, a crest or an invert in m
@@ -383,8 +384,13 @@ def action_schema(places: list[str] | None = None, layers: list[str] | None = No
                                "description": "route, flood_reach: from the river selected on the map (here)"},
                         "flow_cms": {"type": "number", "description": "flood_reach: a flow at the reach, m3/s"},
                         "flow": {"type": "string", "enum": list(FLOOD_FLOWS),
-                                 "description": "flood_reach: the forecast peak, the 15-day forecast, or Route "
-                                                "it's wave, instead of a return period"},
+                                 "description": "flood_reach: the forecast peak, the 15-day forecast, Route "
+                                                "it's wave, the nearest gauge's record peak, or a past event "
+                                                "at that gauge, instead of a return period"},
+                        "start": {"type": "string",
+                                  "description": "flood_reach with flow gauge_event: the first day, YYYY-MM-DD"},
+                        "end": {"type": "string",
+                                "description": "flood_reach with flow gauge_event: the last day, YYYY-MM-DD"},
                         "line": {"description": "draw_levee, draw_breach: \"drawn\" (the reader draws it on the "
                                                 "map), or a list of [lon, lat] points the reader gave",
                                  "anyOf": [{"type": "string", "enum": ["drawn"]},
@@ -853,9 +859,10 @@ def _validate_route(action: dict[str, Any], out: dict[str, Any], place: str | No
 
 def _validate_flood(action: dict[str, Any], out: dict[str, Any], place: str | None
                     ) -> tuple[dict[str, Any] | None, str | None]:
-    """Flood it (#658): where (a point, a place, or ``at: here``, the river selected on the map) and the flow: a
+    """Flood it (#658, #868): where (a point, a place, or ``at: here``, the river selected on the map) and the flow: a
     ``return_period`` (2 to 500 years; 100 when none), a ``flow_cms`` at the reach, or a ``flow`` of
-    :data:`FLOOD_FLOWS`. The map computes the flood; the model only chooses these."""
+    :data:`FLOOD_FLOWS`. A ``gauge_event`` may carry ``start`` and ``end`` (YYYY-MM-DD). The map computes the
+    flood; the model only chooses these."""
     point = _latlon(action.get("lat"), action.get("lon"))
     if point:
         out["lat"], out["lon"] = point
@@ -870,6 +877,16 @@ def _validate_flood(action: dict[str, Any], out: dict[str, Any], place: str | No
         if flow not in FLOOD_FLOWS:
             return None, f"flood_reach's flow must be one of {', '.join(FLOOD_FLOWS)}"
         out["flow"] = flow
+    if flow == "gauge_event":
+        start, end = action.get("start"), action.get("end")
+        if (start is None) != (end is None):
+            return None, "flood_reach's gauge_event needs both start and end, or neither"
+        if start is not None:
+            if not _is_iso(start) or not _is_iso(end):
+                return None, "flood_reach's start and end must be YYYY-MM-DD"
+            if date.fromisoformat(str(start)) > date.fromisoformat(str(end)):
+                return None, "flood_reach's start must be on or before end"
+            out["start"], out["end"] = str(start), str(end)
     q = action.get("flow_cms")
     if q is not None and flow is None:
         if not _finite(q) or not 0 < float(q) <= 1_000_000:
@@ -1225,6 +1242,11 @@ def describe_action(a: dict[str, Any]) -> str:
             what = "the 15-day forecast"
         elif a.get("flow") == "route":
             what = f"Route it's {float(a.get('return_period') or FLOOD_DEFAULT_RP):g}-year wave"
+        elif a.get("flow") == "gauge_peak":
+            what = "the gauge's record peak"
+        elif a.get("flow") == "gauge_event":
+            what = (f"the gauge from {a['start']} to {a['end']}" if a.get("start") and a.get("end")
+                    else "a past event at the gauge")
         else:
             what = f"the {float(a.get('return_period') or FLOOD_DEFAULT_RP):g}-year flow"
         return f"Flood {where} at {what}"
@@ -1594,8 +1616,8 @@ def _route_phrase(c: _Clause) -> None:
 
 
 def _flood_phrase(c: _Clause) -> None:
-    """Flood it (#658): "flood Upton upon Severn at the 100-year flow", "flood the Severn at Tewkesbury with 500
-    m3/s", "flood here", "flood this river with the forecast peak", "flood it"."""
+    """Flood it (#658, #868): "flood Upton upon Severn at the 100-year flow", "flood the Severn at Tewkesbury with 500
+    m3/s", "flood here", "flood this river with the forecast peak", "flood here with the gauge peak", "flood it"."""
     m = re.search(r"^(?:flood(?:\s+it)?|run\s+flood\s+it|run\s+a\s+screening\s+flood)(?:\s+(?:on|at|of|for))?\s*"
                   r"(?P<tail>.*)$", c.text)
     layer_words = r"^(?:depths?|warnings?|ahead|past|risk|layers?|maps?|extents?|zones?|plains?|s\b)"
@@ -1607,7 +1629,10 @@ def _flood_phrase(c: _Clause) -> None:
                      r"|(?P<q>\d[\d,]*(?:\.\d+)?)\s*" + _FLOW_UNIT +
                      r"|(?P<peak>forecast(?:ed)?\s+peak|peak\s+of\s+the\s+forecast)"
                      r"|(?P<fc>(?:15[- ]day\s+)?forecast(?:\s+hydrograph)?)"
-                     r"|(?P<route>route it'?s?\s+wave|routed\s+wave))\s*$", tail)
+                     r"|(?P<route>route it'?s?\s+wave|routed\s+wave)"
+                     r"|(?P<gpeak>gauge(?:'s)?\s+(?:record\s+)?peak|record\s+peak(?:\s+at\s+the\s+gauge)?)"
+                     r"|(?P<gevent>(?:a\s+)?(?:past\s+)?event\s+at\s+the\s+gauge|gauge(?:'s)?\s+(?:past\s+)?event)"
+                     r"(?:\s+from\s+(?P<gstart>\d{4}-\d{2}-\d{2})\s+to\s+(?P<gend>\d{4}-\d{2}-\d{2}))?)\s*$", tail)
     if flow:
         if flow.group("rp"):
             action["return_period"] = float(flow.group("rp"))
@@ -1619,6 +1644,12 @@ def _flood_phrase(c: _Clause) -> None:
             action["flow"] = "forecast"
         elif flow.group("route"):
             action["flow"] = "route"
+        elif flow.group("gpeak"):
+            action["flow"] = "gauge_peak"
+        elif flow.group("gevent"):
+            action["flow"] = "gauge_event"
+            if flow.group("gstart") and flow.group("gend"):
+                action["start"], action["end"] = flow.group("gstart"), flow.group("gend")
         tail = tail[:flow.start()].strip()
     if action.get("flow") is None and action.get("flow_cms") is None:
         action.setdefault("return_period", FLOOD_DEFAULT_RP)
@@ -2527,7 +2558,9 @@ def model_prompt(context: str = "", today: str | date | None = None) -> dict[str
         '- flood_reach: flood a river\'s valley from a reach (Flood it, a screening flood the map computes). "place" '
         '(or "lat" and "lon", or "at": "here" for the river selected on the map) and the flow: "return_period" '
         '(2 to 500 years; 100 when the request gives none), or "flow_cms" (m3/s, only when the reader wrote it), '
-        'or "flow": forecast_peak, forecast (the 15-day forecast) or route (Route it\'s wave).',
+        'or "flow": forecast_peak, forecast (the 15-day forecast), route (Route it\'s wave), gauge_peak '
+        '(the nearest gauge\'s record peak) or gauge_event (a past event at that gauge; optional "start" and '
+        '"end" as YYYY-MM-DD).',
         '- draw_levee: a levee on the flooded valley, then flood again (Flood it must be on the map). "line": '
         '"drawn" (the reader draws it), a list of [lon, lat] the reader gave, or "from_place" and "to_place". '
         '"crest" in m above mean sea level only when the reader gave a level; otherwise "freeboard_m", the height '
