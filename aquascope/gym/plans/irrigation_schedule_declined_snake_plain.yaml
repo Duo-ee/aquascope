@@ -1,6 +1,7 @@
 # AquaScope Bench Phase 2 reference plan; the authoring rules are in _authoring.yaml.
 # A day-by-day schedule needs the soil and the season's actual weather: the playbook declines and offers the
-# seasonal demand.
+# seasonal demand. Re-read for #381: a seasonal-demand plan would not be the asked schedule, so this stays
+# decline-only.
 id: irrigation_schedule_declined_snake_plain
 playbook: irrigation_feasibility
 title: A daily irrigation schedule asked of a seasonal climatology (declined)

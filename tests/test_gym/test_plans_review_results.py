@@ -23,9 +23,12 @@ def test_pending_rows_are_excluded_from_means_and_counted():
     assert summary["review_pending"] == 1
     assert summary["false_decline_rate"] == 0.25  # one of four judged, non-error cases
     assert summary["zero_plan_rate"] == 0.5  # one of two judged non-refusals
+    assert summary["refused_rate"] == 0.5  # two of four judged runs declined
+    assert summary["wrong_rate"] == 0.5
     assert summary["errors"] == 1
     report = gp.plan_leaderboard(rows)
     assert "review pending" in report and "zero plans" in report
+    assert "| refused | wrong |" in report
     assert "excluded from score means" in report
 
 

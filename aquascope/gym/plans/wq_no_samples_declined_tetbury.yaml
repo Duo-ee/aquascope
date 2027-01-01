@@ -1,6 +1,7 @@
 # AquaScope Bench Phase 2 reference plan; the authoring rules are in _authoring.yaml.
 # The Environment Agency catalog carries no sampled water quality here and the archive none until Phase 3: the
-# playbook declines; nothing can be indexed.
+# playbook declines; nothing can be indexed. Re-read for #381: there is still no sample within reach, so this
+# case stays decline-only.
 id: wq_no_samples_declined_tetbury
 playbook: water_quality
 title: Water quality asked where no samples are within reach (declined)

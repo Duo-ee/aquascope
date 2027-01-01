@@ -1198,6 +1198,9 @@ def summarize_plans(results: Iterable[PlanResult]) -> list[dict[str, Any]]:
             "false_decline_rate": _mean([r.declined and r.decline_correct is False for r in solvable
                                          if not r.error and r.decline_correct is not None]),
             "review_pending": sum(1 for r in rs if not r.error and r.score is None),
+            "refused_rate": _mean([r.declined for r in rs if not r.error and r.score is not None]),
+            "wrong_rate": _mean([r.score == 0 for r in rs
+                                 if not r.error and not r.declined and r.score is not None]),
             "zero_plan_rate": _mean([r.score == 0 for r in rs
                                      if not r.error and not r.declined and r.score is not None]),
             "coverage_tools": _mean([r.coverage_tools for r in solvable if not r.error]),
@@ -1263,17 +1266,18 @@ def plan_leaderboard(results: Iterable[PlanResult], *, out: str | Path | None = 
         "the cases the reference does not decline, off-tree over the cases no single playbook branch covers; spread "
         "is the range of the per-run means when a model was played more than once; declined is the share of "
         "declining cases with a judged correct refusal; false declines are judged incorrect refusals of solvable "
-        "cases; zero plans are non-refusals with score 0, among judged non-refusals (not all wrong plans); "
+        "cases; refused is the share of judged runs that declined; wrong is the share of judged non-refusals "
+        "with score 0; zero plans are the same non-refusals (not all wrong plans); "
         "tools, methods and gates "
         "are the mean coverage of the reference's required tools, methods and gates; extraneous is the mean share "
         "of a plan's steps the reference does not name; forbidden is the share of plans that use a tool or method "
         "not defensible at the site; valid first try is the share of model plans the validator accepted at once; "
         "tree fallback is the share of plans that are the tree's because the model's did not pass.", "",
         "| agent | model | cases (solvable + decline) | score | solvable | off-tree | spread | declined "
-        "| false declines | zero plans | review pending | tools | methods | gates | extraneous | forbidden "
-        "| valid first try | tree fallback "
+        "| false declines | refused | wrong | zero plans | review pending | tools | methods | gates "
+        "| extraneous | forbidden | valid first try | tree fallback "
         "| tokens/case | s/case | cost USD | errors |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         spread = ("-" if r["repeats"] < 2 or r["score_min_run"] is None
@@ -1283,7 +1287,8 @@ def plan_leaderboard(results: Iterable[PlanResult], *, out: str | Path | None = 
             + (f" x{r['repeats']}" if r["repeats"] > 1 else "")
             + f" | {_score_cell(r['score_stats'])} | {_score_cell(r['score_solvable_stats'])} "
             f"| {_score_cell(r['score_off_tree_stats'])} | {spread} "
-            f"| {_pct(r['decline_rate'])} | {_pct(r['false_decline_rate'])} | {_pct(r['zero_plan_rate'])} "
+            f"| {_pct(r['decline_rate'])} | {_pct(r['false_decline_rate'])} | {_pct(r['refused_rate'])} "
+            f"| {_pct(r['wrong_rate'])} | {_pct(r['zero_plan_rate'])} "
             f"| {r['review_pending']} | {_pct(r['coverage_tools'])} "
             f"| {_pct(r['coverage_methods'])} | {_pct(r['coverage_gates'])} | {_pct(r['extraneous'])} "
             f"| {_pct(r['forbidden_rate'])} | {_pct(r['first_try_valid'])} | {_pct(r['fallback_rate'])} "

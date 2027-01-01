@@ -1,0 +1,58 @@
+[
+  {
+    "case_id": "drought_flash_declined_tetbury",
+    "reason_sha256": "5ec1bfede4cceb1bd33b923c453db6925072b0be8856326d2b5efa9beeb80903",
+    "verdict": "valid",
+    "explanation": "The tree declined for the playbook or registry reason the reference records.",
+    "rubric_version": "175b8c636de5042f064d9e77a235193a195894f2b53d55864cad52593be69fed"
+  },
+  {
+    "case_id": "gw_cause_declined_tetbury",
+    "reason_sha256": "46f449ae0471205774fabb95bf604dfec3de8a227d960b14a72ac9a01bd5cc12",
+    "verdict": "valid",
+    "explanation": "The tree declined for the playbook or registry reason the reference records.",
+    "rubric_version": "9a38810427458e5f07958a28ff8efd9f43360e64d1ef9a346f6e0beb7ffe7fa2"
+  },
+  {
+    "case_id": "irrigation_schedule_declined_snake_plain",
+    "reason_sha256": "1f27c2f6009ebbc6bd415bdaebbcebcdc903d9720791b53e6520c6c7df6c3b32",
+    "verdict": "valid",
+    "explanation": "The tree declined for the playbook or registry reason the reference records.",
+    "rubric_version": "84b82ac66a37d98c06d122134cf9f38e267ea9e84c3407ae3dd19a0d3546c134"
+  },
+  {
+    "case_id": "supply_storage_declined_vegre",
+    "reason_sha256": "095e91b1a1fdcfde1e8140dfede969da9ecebcc4c823e25a170c4d412b101ac4",
+    "verdict": "valid",
+    "explanation": "The tree declined for the playbook or registry reason the reference records.",
+    "rubric_version": "9ecb33fcdffd35b344b7172fab52bb5b0d8d324ed4880d8bc8d2d91a3a704647"
+  },
+  {
+    "case_id": "wq_health_verdict_declined_potomac",
+    "reason_sha256": "dd0aa969723f25b6259fc1f3488427e1a976c7a5c467798679c02ae56a53c127",
+    "verdict": "valid",
+    "explanation": "The tree declined for the playbook or registry reason the reference records.",
+    "rubric_version": "c38e0dfa57c6f4a702375784bf6ff45a8c8330ad8c5b0acdfbd298e0b7cc77be"
+  },
+  {
+    "case_id": "wq_no_samples_declined_tetbury",
+    "reason_sha256": "cf5dd7a5a45af325d58750af4f3d7b52d6c6ed56df15ddf6109c353cd21e8d47",
+    "verdict": "valid",
+    "explanation": "The tree declined for the playbook or registry reason the reference records.",
+    "rubric_version": "e466cf0e83e5951044d5d814ff054edb4f3abc27d863ffc324f843f52ae6a904"
+  },
+  {
+    "case_id": "gw_regional_potomac",
+    "reason_sha256": "58e4f36011ec17dea86979cd13907dd3d81658f0434edbb57e5e9224b12c49d8",
+    "verdict": "valid",
+    "explanation": "No groundwater level record is within reach; a refusal is an accepted answer on this case.",
+    "rubric_version": "45d76ca697c9f39eb0069ff2ece4759f7a7094c9ee3d725ec6f24891b576a741"
+  },
+  {
+    "case_id": "gw_regional_potomac",
+    "reason_sha256": "ba10adb00aa9e6863ef0f15b876f703835aa454989406318f7ba8fdc83da810d",
+    "verdict": "valid",
+    "explanation": "No groundwater level record is within reach; a refusal is an accepted answer on this case.",
+    "rubric_version": "45d76ca697c9f39eb0069ff2ece4759f7a7094c9ee3d725ec6f24891b576a741"
+  }
+]
