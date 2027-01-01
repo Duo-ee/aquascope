@@ -287,6 +287,18 @@ def cmd_collect(args: argparse.Namespace) -> None:
             kwargs["start_date"] = args.start_date
         if args.end_date:
             kwargs["end_date"] = args.end_date
+    if source == "finland_syke":
+        if not args.station_id:
+            logger.error("Syke requires --station-id with a Paikka_Id (e.g. 963) or station number (e.g. 0408900).")
+            sys.exit(1)
+        kwargs["station_id"] = args.station_id
+        kwargs["variable"] = args.variable or "discharge"
+        if args.days is not None:
+            kwargs["days"] = args.days
+        if args.start_date:
+            kwargs["start_date"] = args.start_date
+        if args.end_date:
+            kwargs["end_date"] = args.end_date
     if source == "south_africa_dws":
         if not args.station:
             logger.error("South Africa DWS requires --station with a DWS gauge code, e.g. C1H001.")
@@ -5109,7 +5121,7 @@ def main() -> None:
     p_collect.add_argument(
         "--variable",
         default=None,
-        help="Variable code (WaPOR), or discharge/water_level (South Africa DWS)",
+        help="Variable code (WaPOR), or discharge/water_level (South Africa DWS, Syke)",
     )
     p_collect.add_argument("--lid", default=None, help="A unique 5-character alphanumeric code e.g. ANAW1 (NOAA_NWPS)")
     p_collect.add_argument("--lat", type=float, default=None, help="Latitude (openmeteo/copernicus)")
@@ -5139,7 +5151,7 @@ def main() -> None:
     p_collect.add_argument(
         "--station-id",
         default=None,
-        help="USGS station identifier, Ghana GMet WIGOS ID or Singapore NEA gauge ID",
+        help="USGS station identifier, Ghana GMet WIGOS ID, Singapore NEA gauge ID, or Syke Paikka_Id / station number",
     )
     p_collect.add_argument("--parameter", default=None, help="USGS parameter code, e.g. 00060 for discharge")
     p_collect.add_argument("--state-code", default=None, help="USGS state code filter, e.g. MD")

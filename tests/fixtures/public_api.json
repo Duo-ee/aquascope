@@ -267,6 +267,7 @@
    "ColoradoCDSSCollector",
    "CopernicusCollector",
    "EUWFDCollector",
+   "FinlandSykeCollector",
    "GEMStatCollector",
    "GRDCCollector",
    "GhanaGMetCollector",

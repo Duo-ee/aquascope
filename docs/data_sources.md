@@ -1,6 +1,6 @@
 # Data Sources
 
-AquaScope ships **41 collectors** that normalise water data into typed Pydantic records. One API call per source, one schema across the toolkit.
+AquaScope ships **42 collectors** that normalise water data into typed Pydantic records. One API call per source, one schema across the toolkit.
 
 Most sources emit point observations and share the unified `water_data` schema (`WaterQualitySample`, `WaterLevelReading`, `ReservoirStatus`). Three aggregate/gridded sources use purpose-built record types that match their data shape: **FAO AQUASTAT** returns country-level `AquastatRecord`, **UN SDG 6** returns `SDG6Indicator`, and **FAO WaPOR** returns gridded `WaPORObservation`.
 
@@ -71,6 +71,7 @@ To request a new source, open an [issue](https://github.com/Rekin226/aquascope/i
 | [OpenHi.net](https://openhi.net) | `greece_openhi` | Greece | Live 15-min discharge, stage, rainfall, climate, water quality | Enhydris 3 REST | ✅ |
 | [Greece Hydroscope](https://hydroscope.gr) | `greece_hydroscope` | Greece | Daily river stage, monthly discharge, rainfall (1904-2019) | Enhydris REST | ✅ |
 | [IMGW-PIB](https://danepubliczne.imgw.pl) | `poland_imgw` | Poland | Daily stage and discharge from 1951, live network state with alarm and warning stages, water temperature | REST + zipped CSV archive | ✅ |
+| [Syke Hydrologiarajapinta](https://rajapinnat.ymparisto.fi/api/Hydrologiarajapinta/1.2/) | `finland_syke` | Finland | Daily river discharge and water level | OData 1.2 | ✅ |
 | [Japan MLIT](https://www1.river.go.jp/) | `japan_mlit` | Japan | Not offered: the Water Information Database disallows `/water-inf-app/` for every crawler and points programmatic users at the paid 水防災オープンデータ service | — | ❌ |
 | [Korea WAMIS](https://www.wamis.go.kr) | `korea_wamis` | Korea | Hydrology, dam operations | REST | ✅ |
 | [Singapore NEA](https://data.gov.sg/datasets/d_6580738cdd7db79374ed3152159fbd69/view) | `singapore_nea` | Singapore | Five-minute rainfall totals at individual gauges | REST | ✅ |
@@ -217,6 +218,33 @@ leave missing hours unknown. The feed can change as reports arrive.
 ## Adding a new source
 
 Want to add your country's water data? See the contributor guide: [adding a data source](guides/adding_data_source.md).
+
+## Finland Syke daily discharge and water level
+
+`FinlandSykeCollector` reads daily discharge (`Virtaama`, m³/s) and water
+level (`Vedenkorkeus`, published in cm and stored here in metres) from
+Syke's [Hydrologiarajapinta](https://rajapinnat.ymparisto.fi/api/Hydrologiarajapinta/1.2/).
+No key is needed. `station_id` is `Paikka_Id`; the public station number is
+kept as text in the catalog `extra.nro` so a leading zero is preserved.
+`Aika` is a calendar day with no UTC offset. The newest day often carries
+flag 108 (some instantaneous values missing) and should not be treated as
+final.
+
+```python
+from aquascope.collectors import FinlandSykeCollector
+
+rows = FinlandSykeCollector().collect(station_id="963", start_date="2026-12-01", end_date="2026-12-07")
+```
+
+```bash
+aquascope collect --source finland_syke --station-id 963 --start-date 2026-12-01 --end-date 2026-12-07
+```
+
+Licence: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit:
+Hydrologiarajapinta / Source: Finnish Environment Institute (Syke). CC BY 4.0.
+Filtered and normalized by AquaScope.
+https://www.syke.fi/en/environmental-data/use-license-and-responsibilities
+(checked 2027-01-01).
 
 ## Ghana GMet hourly precipitation
 

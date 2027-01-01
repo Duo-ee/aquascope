@@ -144,6 +144,10 @@ PROBES: dict[str, Probe] = {
         kwargs={"station_id": "BONN", "days": 1},
         note="PEGELONLINE Rhine gauge at Bonn",
     ),
+    "finland_syke": Probe(
+        kwargs={"station_id": "963", "days": 7},
+        note="Syke discharge at Kermajärvi - luusua (Paikka_Id 963)",
+    ),
     "ireland_opw": Probe(
         kwargs={"max_stations": 1},
         note="one OPW station",
