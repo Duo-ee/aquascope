@@ -1,6 +1,6 @@
 # AquaScope Bench Phase 2 reference plan; the authoring rules are in _authoring.yaml.
 # Attributing a decline to pumping needs abstraction records the playbook does not have: it declines and offers
-# the trend instead.
+# the trend instead. Re-read for #381: a trend plan would not answer the cause, so this case stays decline-only.
 id: gw_cause_declined_tetbury
 playbook: groundwater_decline
 title: The cause of a groundwater decline asked without abstraction data (declined)

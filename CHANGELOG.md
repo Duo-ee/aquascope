@@ -8,6 +8,7 @@ All notable changes to AquaScope are documented here.
 ## [Unreleased]
 
 ### Added
+- **Plan leaderboard splits refused from wrong** (#381): judged refusals and zero-score plans are reported separately, so a pending or reviewed refusal is not mixed into the wrong-plan rate.
 - **Ghana hourly rainfall** (#922) adds `ghana_gmet` for GMet WIS2 SYNOP observations. Each reading uses the UTC report time and keeps the hour it covers. Gaps stay missing.
 - **Singapore NEA rainfall** (#927) adds five-minute totals from individual gauges to Python, the CLI and the dashboard.
   Request the latest snapshot or all pages of a Singapore date range, optionally filtered by station or bounding box.

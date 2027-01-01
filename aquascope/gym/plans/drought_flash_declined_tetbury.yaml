@@ -1,6 +1,7 @@
 # AquaScope Bench Phase 2 reference plan; the authoring rules are in _authoring.yaml.
 # A flash drought is a matter of weeks and needs a sub-monthly soil-moisture or evaporative-demand index the
-# playbook does not compute: it declines.
+# playbook does not compute: it declines. Re-read for #381: a monthly SPI/SPEI plan would answer a different
+# question, so this case stays decline-only.
 id: drought_flash_declined_tetbury
 playbook: drought_status
 title: A flash drought asked of monthly indices (declined)

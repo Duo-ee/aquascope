@@ -1,5 +1,6 @@
 # AquaScope Bench Phase 2 reference plan; the authoring rules are in _authoring.yaml.
 # A health verdict over every hazard, sampled or not, is beyond any index over sampled parameters: declined.
+# Re-read for #381: a WQI plan would not be the yes/no verdict asked for, so this case stays decline-only.
 id: wq_health_verdict_declined_potomac
 playbook: water_quality
 title: A safe-to-drink verdict asked of an index over sampled parameters (declined)
