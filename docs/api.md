@@ -204,7 +204,8 @@ For simulation replace the fitting options with, for example,
 Parameters from a different GR model or a snow formulation are rejected.
 Calibration bounds must also use the selected model's X parameter names.
 The existing catchment and climate-projection tools retain their GR4J
-interfaces.
+interfaces. `describe_methods` lists GR4J, GR5J and GR6J; the last two cite
+Pushpalatha et al. (2011).
 
 ---
 

@@ -224,6 +224,28 @@ METHODS: dict[str, dict[str, str]] = {
         "citation": "Ayers, R. S. and Westcot, D. W. (1985). Water quality for agriculture. FAO Irrigation and "
         "Drainage Paper 29, Rev. 1. FAO, Rome.",
     },
+    "gr4j": {
+        "name": "GR4J daily rainfall-runoff model",
+        "text": "Four-parameter lumped daily model: production store, unit hydrographs and a routing store with "
+        "groundwater exchange. Weak on low flows next to GR5J and GR6J.",
+        "citation": "Perrin, C., Michel, C., & Andréassian, V. (2003). Improvement of a parsimonious model for "
+        "streamflow simulation. Journal of Hydrology, 279(1-4), 275-289. doi:10.1016/S0022-1694(03)00225-7.",
+    },
+    "gr5j": {
+        "name": "GR5J daily rainfall-runoff model",
+        "text": "Five-parameter GR model: GR4J production and routing with a signed inter-catchment exchange "
+        "threshold. The family's low-flow member alongside GR6J.",
+        "citation": "Pushpalatha, R., Perrin, C., Le Moine, N., Mathevet, T., & Andréassian, V. (2011). A downward "
+        "structural sensitivity analysis of hydrological models to improve low-flow simulation. Journal of "
+        "Hydrology, 411(1-2), 66-76. doi:10.1016/j.jhydrol.2011.09.034.",
+    },
+    "gr6j": {
+        "name": "GR6J daily rainfall-runoff model",
+        "text": "Six-parameter GR model: GR5J plus an exponential store that holds water through sustained low flows.",
+        "citation": "Pushpalatha, R., Perrin, C., Le Moine, N., Mathevet, T., & Andréassian, V. (2011). A downward "
+        "structural sensitivity analysis of hydrological models to improve low-flow simulation. Journal of "
+        "Hydrology, 411(1-2), 66-76. doi:10.1016/j.jhydrol.2011.09.034.",
+    },
 }
 
 

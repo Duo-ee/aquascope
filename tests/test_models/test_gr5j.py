@@ -63,3 +63,18 @@ def test_rejects_invalid_daily_forcing(bad: str) -> None:
 def test_rejects_invalid_parameters(values: tuple[float, ...]) -> None:
     with pytest.raises(ValueError, match="GR5J"):
         GR5J(*values)
+
+
+@pytest.mark.parametrize("x2,x5", [(0.0, 0.5), (1.2, 0.3), (-2.0, 0.8)])
+def test_daily_water_balance_includes_both_exchange_branches(x2: float, x5: float) -> None:
+    dates = pd.date_range("2024-01-01", periods=80, freq="D")
+    precip = pd.Series(np.resize([40.0, 0.0, 12.0, 0.0, 0.0], 80), index=dates)
+    pet = pd.Series(0.0, index=dates)
+    # X4=0.5 empties the hydrograph within the day and PET=0 removes evapotranspiration,
+    # so the two-store balance is observable from the published GR5J structure.
+    result = GR5J(220, x2, 90, 0.5, x5).simulate(precip, pet)
+    stored = result.production_store + result.routing_store
+    initial = 0.3 * 220 + 0.5 * 90
+    change = stored.diff()
+    change.iloc[0] = stored.iloc[0] - initial
+    np.testing.assert_allclose(change, precip + result.actual_exchange - result.streamflow, rtol=0, atol=1e-10)

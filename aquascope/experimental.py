@@ -119,6 +119,11 @@ CLI: tuple[str, ...] = (
 CLI_FLAGS: dict[str, tuple[str, ...]] = {
     "assess": ("--archive-hub",),
     "groundwater": ("--bbox", "--compare", "--geojson", "--json", "--mode", "--month"),
+    "hydro": (
+        "--calibrate", "--date-column", "--hydro-model", "--maxiter", "--objective",
+        "--observed-column", "--param-bounds", "--params", "--pet-column", "--precip-column",
+        "--seed", "--warmup-days",
+    ),
 }
 
 # MCP tool names (``aquascope mcp``).

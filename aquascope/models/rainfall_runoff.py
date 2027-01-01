@@ -16,6 +16,10 @@ References
 Perrin, C., Michel, C., & Andreassian, V. (2003). Improvement of a
     parsimonious model for streamflow simulation. Journal of Hydrology,
     279(1-4), 275-289.
+Pushpalatha, R., Perrin, C., Le Moine, N., Mathevet, T., & Andréassian, V.
+    (2011). A downward structural sensitivity analysis of hydrological
+    models to improve low-flow simulation. Journal of Hydrology,
+    411(1-2), 66-76. doi:10.1016/j.jhydrol.2011.09.034.
 """
 
 from __future__ import annotations
