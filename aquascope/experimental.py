@@ -30,6 +30,8 @@ What is here and why (``docs/stability.md`` has the full policy):
   while the later steps of #785 land.
 * ``aquascope.gym`` and ``aquascope gym``: the benchmark, now called AquaScope Bench (#440). Only the name changed;
   the module path and the CLI verb stay, and the task suite is not frozen before its DOI (#175).
+* Robustness pass (#786): ``aquascope.robustness``, ``aquascope robustness`` and the fork table on the method
+  registry. The claim ledger, Study Desk panel and Bench metric are still to come.
 
 Anything not listed here and not in the snapshot (for example ``aquascope.dashboard``, ``aquascope.maintenance``,
 the Archive's build steps and every name that starts with an underscore) is internal: free to change at any time.
@@ -73,6 +75,7 @@ MODULES: tuple[str, ...] = (
     "aquascope.replay",
     "aquascope.river_path",
     "aquascope.rivers",
+    "aquascope.robustness",
     "aquascope.routing",
     "aquascope.sketch",
     "aquascope.watch",
@@ -84,6 +87,7 @@ MODULES: tuple[str, ...] = (
 NAMES: dict[str, tuple[str, ...]] = {
     "aquascope.io": ("mesh_summary", "read_mesh", "read_ras_plan", "read_swmm_inp", "read_swmm_out", "read_ugrid",
                      "swmm_summary"),
+    "aquascope.methods": ("FORKS", "MethodFork", "describe_forks"),
 }
 
 # CLI commands, as typed after ``aquascope`` (a verb covers its subcommands).
@@ -104,6 +108,7 @@ CLI: tuple[str, ...] = (
     "paint",
     "replay",
     "river",
+    "robustness",
     "route",
     "swmm",
     "warnings",

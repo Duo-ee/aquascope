@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from aquascope.methods import (
     DEFENSIBLE,
+    FORKS,
     MARGINAL,
     METHODS,
     NOT_DEFENSIBLE,
     SiteContext,
     assess_method,
+    describe_forks,
     describe_preconditions,
     method_ids,
     sufficiency_table,
@@ -26,6 +28,8 @@ def test_registry_is_data_and_every_entry_names_a_tool():
     assert "spi" not in method_ids("flood_risk")
     rows = describe_preconditions()
     assert rows[0]["id"] and "min_years" in rows[0]
+    assert FORKS and all(fork.method in METHODS for fork in FORKS)
+    assert describe_forks(claim="trend")
 
 
 def test_flood_frequency_thresholds_and_return_period_cap():

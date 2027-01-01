@@ -75,7 +75,7 @@ print(sig.flashiness_index)    # Richards-Baker flashiness index
 
 ## 💻 CLI
 
-AquaScope の CLI には 55 個のコマンドがあります。
+AquaScope の CLI には 56 個のコマンドがあります。
 `agri`、`basins`、`caravan`、`eval`、`evidence`、`groundwater`、`gym`、`layers`、`playbooks`、`river`、`route` にはサブコマンドがあります。
 よく使う操作の例を以下に示します。
 

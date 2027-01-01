@@ -73,7 +73,7 @@ print(sig.flashiness_index)    # Richards-Baker 闪发性指数
 
 ## 💻 CLI
 
-AquaScope 提供 55 条命令的 CLI（`agri`、`basins`、`caravan`、`eval`、`evidence`、`groundwater`、`gym`、`layers`、`playbooks`、`river` 和 `route` 还带有子命令），覆盖最常见的工作流：
+AquaScope 提供 56 条命令的 CLI（`agri`、`basins`、`caravan`、`eval`、`evidence`、`groundwater`、`gym`、`layers`、`playbooks`、`river` 和 `route` 还带有子命令），覆盖最常见的工作流：
 
 ```bash
 # 查找水文站，然后采集数据

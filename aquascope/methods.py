@@ -23,10 +23,13 @@ from aquascope.flood_depth import CITATION as FLOOD_DEPTH_CITATION
 from aquascope.sketch.reservoir import METHOD as RESERVOIR_METHOD
 
 __all__ = [
+    "FORKS",
     "METHODS",
+    "MethodFork",
     "MethodPrecondition",
     "SiteContext",
     "assess_method",
+    "describe_forks",
     "describe_preconditions",
     "method_ids",
     "sufficiency_table",
@@ -72,6 +75,28 @@ class MethodPrecondition:
     #: Conditions that make the result conditional where present (``regulation``, ``snow``): a caveat and a
     #: demotion to marginal, never a block.
     sensitive_to: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class MethodFork:
+    """One defensible alternative another analyst could choose for the same claim.
+
+    Forks are data, like :class:`MethodPrecondition`. ``aquascope.robustness`` reads this table and
+    re-runs the claim; nothing here fetches data or calls a model.
+    """
+
+    id: str
+    #: The :data:`METHODS` entry this fork belongs to.
+    method: str
+    #: The headline the fork re-runs: ``return_level`` or ``trend``.
+    claim: str
+    #: What changes: ``estimator``, ``record`` or ``mk_variant``.
+    axis: str
+    baseline: str
+    alternative: str
+    label: str
+    #: Conditions the runner checks before spending a run (``pettitt_significant``, ``hamed_rao_available``).
+    requires: tuple[str, ...] = ()
 
 
 @dataclass
@@ -666,3 +691,78 @@ def sufficiency_table(ctx: SiteContext, *, problem: str | None = None) -> list[d
 def describe_preconditions() -> list[dict[str, Any]]:
     """The registry as plain dicts, for docs, MCP and the page."""
     return [asdict(m) for m in METHODS.values()]
+
+
+#: Defensible alternatives for the first two claims (#786): at-site flood frequency and Mann-Kendall trend.
+#: Quality-flagged days, donor counts and forcing source stay out of this table until those slices land.
+FORKS: tuple[MethodFork, ...] = (
+    MethodFork(
+        "ffa.gev_lmoments",
+        "at_site_flood_frequency",
+        "return_level",
+        "estimator",
+        "quoted",
+        "gev_lmoments",
+        "GEV fitted by L-moments",
+    ),
+    MethodFork(
+        "ffa.lp3",
+        "at_site_flood_frequency",
+        "return_level",
+        "estimator",
+        "quoted",
+        "lp3",
+        "Log-Pearson III",
+    ),
+    MethodFork(
+        "ffa.gev_mle",
+        "at_site_flood_frequency",
+        "return_level",
+        "estimator",
+        "quoted",
+        "gev_bootstrap",
+        "GEV fitted by maximum likelihood",
+    ),
+    MethodFork(
+        "ffa.post_pettitt",
+        "at_site_flood_frequency",
+        "return_level",
+        "record",
+        "full",
+        "post_pettitt",
+        "Annual peaks from the Pettitt change year onward, same estimator",
+        requires=("pettitt_significant",),
+    ),
+    MethodFork(
+        "trend.hamed_rao",
+        "trend_mann_kendall",
+        "trend",
+        "mk_variant",
+        "original",
+        "hamed_rao",
+        "Hamed-Rao Mann-Kendall, which allows for autocorrelation",
+        requires=("hamed_rao_available",),
+    ),
+    MethodFork(
+        "trend.post_pettitt",
+        "trend_mann_kendall",
+        "trend",
+        "record",
+        "full",
+        "post_pettitt",
+        "Annual values from the Pettitt change year onward",
+        requires=("pettitt_significant",),
+    ),
+)
+
+
+def describe_forks(*, method: str | None = None, claim: str | None = None) -> list[dict[str, Any]]:
+    """The fork table as plain dicts, optionally filtered to one method or claim."""
+    rows = []
+    for fork in FORKS:
+        if method is not None and fork.method != method:
+            continue
+        if claim is not None and fork.claim != claim:
+            continue
+        rows.append(asdict(fork))
+    return rows

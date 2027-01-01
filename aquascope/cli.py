@@ -4433,6 +4433,65 @@ def cmd_alerts(args: argparse.Namespace) -> None:
         print(f"  ✓ Report saved → {out_path}\n")
 
 
+def cmd_robustness(args: argparse.Namespace) -> None:
+    """`aquascope robustness`: re-run a flood or trend claim across the registry forks."""
+    from aquascope.methods import describe_forks
+    from aquascope.robustness import DEFAULT_MAX_RUNS, DEFAULT_TIME_BUDGET_S
+
+    if args.list_forks:
+        print(json.dumps(describe_forks(), indent=2))
+        return
+    if not args.file:
+        logger.error("Give --file with a dated series, or --list-forks.")
+        sys.exit(1)
+
+    import pandas as pd
+
+    from aquascope.workbench import robustness
+
+    df = pd.read_csv(args.file)
+    try:
+        result = robustness(
+            df,
+            column=args.column,
+            claim=args.claim,
+            return_period=args.return_period,
+            estimator=args.estimator,
+            threshold=args.threshold,
+            max_runs=args.max_runs if args.max_runs is not None else DEFAULT_MAX_RUNS,
+            time_budget_s=args.time_budget if args.time_budget is not None else DEFAULT_TIME_BUDGET_S,
+        )
+    except ValueError as exc:
+        logger.error("%s", exc)
+        sys.exit(1)
+    if args.output:
+        Path(args.output).write_text(json.dumps(result, indent=2), encoding="utf-8")
+    if args.json or not args.output:
+        if args.json:
+            print(json.dumps(result, indent=2))
+            return
+        grade = result.get("grade") or "ungraded"
+        print(f"\n  {result['claim']}: {grade}")
+        print(f"  {result.get('reason')}")
+        base = result.get("baseline") or {}
+        if result["claim"] == "return_level":
+            print(f"  baseline {base.get('label')}: {base.get('value')}")
+        else:
+            print(f"  baseline {base.get('trend')} (p = {base.get('p_value')})")
+        for row in result.get("runs") or []:
+            if row.get("ok"):
+                if result["claim"] == "return_level":
+                    print(f"  {row['id']}: {row.get('value')} ({row.get('change_pct'):+.2f}%)")
+                else:
+                    print(f"  {row['id']}: {row.get('trend')} (p = {row.get('p_value')})")
+            else:
+                print(f"  {row['id']}: skipped, {row.get('reason')}")
+        cap = result.get("cap") or {}
+        print(f"  ran {cap.get('ran')} alternative(s); cap {cap.get('max_runs')} runs, "
+              f"{cap.get('time_budget_s')} s"
+              + (f"; stopped at {cap['stopped']}" if cap.get("stopped") else ""))
+
+
 def cmd_hydro(args: argparse.Namespace) -> None:
     """Run hydrological analysis."""
     import pandas as pd
@@ -6442,6 +6501,26 @@ def main() -> None:
                           help="MODFLOW 6: write as text (default) or through FloPy")
     p_export.add_argument("--json", action="store_true", help="Print the written paths and notes as JSON")
 
+    p_robust = sub.add_parser(
+        "robustness",
+        help="Re-run a flood-frequency or trend claim across the registry forks and grade it",
+    )
+    p_robust.add_argument("--file", default=None, help="CSV with a date column and the series")
+    p_robust.add_argument("--column", default=None, help="Value column (default: discharge, or the only numeric column)")
+    p_robust.add_argument("--claim", choices=["frequency", "trend"], default="frequency",
+                          help="Headline to re-run (default: frequency)")
+    p_robust.add_argument("--return-period", type=float, default=100.0, help="Return period in years (frequency)")
+    p_robust.add_argument("--estimator", choices=["gev_lmoments", "lp3", "gev_bootstrap"], default="gev_lmoments",
+                          help="Estimator quoted as the baseline (frequency)")
+    p_robust.add_argument("--threshold", type=float, default=None,
+                          help="Design threshold; a fork on the other side grades the claim as flips")
+    p_robust.add_argument("--max-runs", type=int, default=None, help="Cap on alternative runs (default: 8)")
+    p_robust.add_argument("--time-budget", type=float, default=None,
+                          help="Seconds allowed for alternative runs (default: 15)")
+    p_robust.add_argument("--list-forks", action="store_true", help="Print the registry fork table and exit")
+    p_robust.add_argument("--json", action="store_true", help="Print the full result as JSON")
+    p_robust.add_argument("-o", "--output", default=None, help="Write the result JSON to this path")
+
     p_hydro = sub.add_parser("hydro", help="Run hydrological analysis (FDC, baseflow, recession, flood-freq)")
     p_hydro.add_argument(
         "--analysis",
@@ -6505,6 +6584,7 @@ def main() -> None:
         "playbooks": cmd_playbooks,
         "forecast": cmd_forecast,
         "plot": cmd_plot,
+        "robustness": cmd_robustness,
         "hydro": cmd_hydro,
         "export": cmd_export,
         "alerts": cmd_alerts,
