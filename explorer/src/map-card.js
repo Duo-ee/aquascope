@@ -578,7 +578,8 @@ function pointName(m) {
 function pointRiver(m) {
   return m.waterwayName || riverName(pointName(m));
 }
-const lookupWaterway = createWaterwayLookup({ endpoint: CONFIG.waterwayOverpassURL });
+const waterwayEndpoints = [CONFIG.waterwayOverpassURL, ...(CONFIG.waterwayOverpassFallbackURLs || [])].filter(Boolean);
+const lookupWaterway = createWaterwayLookup({ endpoints: waterwayEndpoints });
 
 function reachSubtitle(m) {
   return `River reach ${m.reachId} · ${coords(m.lat, m.lon)}${m.order}`;
