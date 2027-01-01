@@ -269,6 +269,20 @@ SOURCES: dict[str, SourceMeta] = {
         license="DL-DE-ZERO-2.0", redistributable=True,
         attribution="Wasserstraßen- und Schifffahrtsverwaltung des Bundes (WSV), PEGELONLINE (dl-de/zero-2-0)",
     ),
+    "finland_syke": _s(
+        key="finland_syke", label="Syke hydrology", region="Finland",
+        description="Daily river discharge and water level from the Finnish Environment Institute",
+        agency="Finnish Environment Institute (Syke)", country="FIN",
+        homepage="https://rajapinnat.ymparisto.fi/api/Hydrologiarajapinta/1.2/",
+        variables=("discharge", "water_level"),
+        supports_bbox=True, supports_station_lookup=True,
+        output_model="StreamflowReading | WaterLevelReading",
+        license="CC-BY-4.0", redistributable=True,
+        attribution=(
+            "Hydrologiarajapinta / Source: Finnish Environment Institute (Syke). "
+            "CC BY 4.0. Filtered and normalized by AquaScope."
+        ),
+    ),
     "ireland_opw": _s(
         key="ireland_opw", label="Ireland OPW", region="Ireland",
         description="River and lake water levels from waterlevel.ie (15-minute)",
@@ -924,6 +938,7 @@ def build_collector(source_key: str, api_key: str | None = None, **ctor_kwargs):
         "india_wris": lambda: c.IndiaWRISCollector(),
         "singapore_nea": lambda: c.SingaporeNEACollector(api_key=api_key),
         "noaa_nwps": lambda: c.NOAANWPSCollector(),
+        "finland_syke": lambda: c.FinlandSykeCollector(),
         "ireland_opw": lambda: c.IrelandOPWCollector(),
         "greece_hydroscope": lambda: c.GreeceHydroscopeCollector(),
         "greece_openhi": lambda: c.GreeceOpenhiCollector(),

@@ -11,6 +11,7 @@ from aquascope.collectors.canada_hydat import CanadaHydatCollector
 from aquascope.collectors.colorado_cdss import ColoradoCDSSCollector
 from aquascope.collectors.copernicus import CopernicusCollector
 from aquascope.collectors.eu_wfd import EUWFDCollector
+from aquascope.collectors.finland_syke import FinlandSykeCollector
 from aquascope.collectors.france_hubeau import HubeauHydrometrieCollector
 from aquascope.collectors.gemstat import GEMStatCollector
 from aquascope.collectors.ghana_gmet import GhanaGMetCollector
@@ -56,6 +57,7 @@ __all__ = [
     "CAMELSBRCollector",
     "CopernicusCollector",
     "EUWFDCollector",
+    "FinlandSykeCollector",
     "GEMStatCollector",
     "GhanaGMetCollector",
     "GRDCCollector",

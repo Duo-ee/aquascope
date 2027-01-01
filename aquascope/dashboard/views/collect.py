@@ -702,6 +702,23 @@ def _source_form(source_key: str, ctor: dict, fetch: dict) -> None:  # noqa: C90
             except ValueError:
                 st.warning("Bounding box must be four comma-separated numbers.")
 
+    elif source_key == "finland_syke":
+        st.caption(
+            "Syke daily discharge or water level. Station id is Paikka_Id "
+            "(Kermajärvi discharge is 963) or the public station number as text."
+        )
+        station = st.text_input("Paikka_Id or station number", placeholder="e.g. 963 or 0408900")
+        if station.strip():
+            fetch["station_id"] = station.strip()
+        fetch["variable"] = st.selectbox("Variable", ["discharge", "water_level"])
+        c1, c2 = st.columns(2)
+        sd = c1.date_input("Start date (optional)", value=None, key="syke_start")
+        ed = c2.date_input("End date (optional)", value=None, key="syke_end")
+        if sd:
+            fetch["start_date"] = str(sd)
+        if ed:
+            fetch["end_date"] = str(ed)
+
     elif source_key == "ghana_gmet":
         st.caption("Hourly rainfall. UTC report dates include the hour ending at midnight at the start of each day.")
         station = st.text_input("WIGOS station ID (optional)", placeholder="e.g. 0-288-0-65464")
