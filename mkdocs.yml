@@ -155,6 +155,7 @@ nav:
     - NZ SWOT reach crosswalk: guides/swot-crosswalk.md
     - Architecture: guides/architecture.md
     - SWOT Hydrocron client: guides/hydrocron-client.md
+    - SWOT reservoir lake cards: guides/swot-lakes.md
     - Running pipelines: guides/running_pipelines.md
     - Adding a data source: guides/adding_data_source.md
     - Publishing a collector plugin: guides/publishing_a_plugin.md

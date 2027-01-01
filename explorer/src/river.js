@@ -14,6 +14,7 @@ import {
 import {
   BORDERS_CREDIT, DAMS_CREDIT, RECORD_CREDIT, damFacts, damName, notableDams, snapLine,
 } from "./river-core.js?v=__BUILD__";
+import { makeLakeSwotLoader } from "./lake-swot.js?v=__BUILD__";
 import { makeSwotLoader } from "./river-swot.js?v=__BUILD__";
 import { setCard, setTab } from "./shell.js?v=__BUILD__";
 import { annualMaxPoints } from "./timeline.js?v=__BUILD__";
@@ -22,6 +23,12 @@ import { call, callLight, ensureCatalogInWorker } from "./worker-client.js?v=__B
 const loadSwot = makeSwotLoader(
   (river_id) => call("swot_reach", { river_id }),
   (feature_id, start_time, end_time) => callLight("hydrocron", { feature_id, start_time, end_time }),
+);
+const loadLakeSwot = makeLakeSwotLoader(
+  (grand_id) => call("swot_lakes", { grand_id }),
+  (feature_id, start_time, end_time) => callLight("hydrocron", {
+    feature: "PriorLake", feature_id, start_time, end_time,
+  }),
 );
 
 const TARGETS = {
@@ -412,6 +419,10 @@ function renderTrace(t, res) {
     (shown.length ? `<h4>Gauges on the way</h4><ol class="nearest river-gauges">${list}</ol>` : "") +
     (gauges.length > shown.length ? `<p class="muted">and ${gauges.length - shown.length} more further down.</p>` : "") +
     (damsShown.length ? `<h4>Dams on the way</h4><ol class="nearest river-dams">${damList}</ol>` : line(info.summary)) +
+    (damsShown.length ? `<div class="card river-dam-swot" hidden>
+      <div class="card-title"><h3>SWOT lake level and area</h3></div>
+      <div class="card-body"><div class="river-dam-swot-out"></div></div>
+    </div>` : "") +
     (damsShown.length && unlisted
       ? line(`and ${unlisted} smaller or unnamed barrier${unlisted === 1 ? "" : "s"}, shown on the map.`) : "") +
     ((res.notes || []).length ? `<details><summary class="muted">Notes</summary><ul class="muted">${
@@ -427,8 +438,59 @@ function renderTrace(t, res) {
   });
   out.querySelectorAll(".river-dams button").forEach((b) => {
     const d = damsShown[Number(b.dataset.i)];
-    b.addEventListener("click", () => { if (Number.isFinite(d.lat) && Number.isFinite(d.lon)) flyToPoint(d.lat, d.lon, { zoom: 12 }); });
+    b.addEventListener("click", () => {
+      if (Number.isFinite(d.lat) && Number.isFinite(d.lon)) flyToPoint(d.lat, d.lon, { zoom: 12 });
+      showDamSwot(t, d).catch(() => {});
+    });
   });
+}
+
+async function showDamSwot(t, dam) {
+  const r = runs[t];
+  const card = part(t, "river-dam-swot");
+  const out = part(t, "river-dam-swot-out");
+  if (!card || !out) return;
+  const my = r.run;
+  const current = () => my === r.run;
+  const end = new Date();
+  const start = new Date(end.getTime() - 90 * 86_400_000);
+  const utc = (d) => d.toISOString().replace(/\.\d+Z$/, "Z");
+  setCard(card, "loading", { message: "Looking up the Prior Lake ID and asking NASA Hydrocron…" });
+  try {
+    const data = await loadLakeSwot(dam.grand_id, utc(start), utc(end));
+    if (!current()) return;
+    if (data.status === "no_grand_id") {
+      return setCard(card, "empty", { message: "This barrier has no GRanD ID, so SWOT lake lookup cannot run." });
+    }
+    if (data.status === "no_lake") {
+      return setCard(card, "empty", { message: "The lake index has no Prior Lake ID for this GRanD reservoir." });
+    }
+    if (data.status !== "ok") {
+      const message = data.status === "no_observations"
+        ? "The matched lake returned no observations in the past 90 days."
+        : "The matched lake returned records, but none with a date, quality flag and water level or area.";
+      return setCard(card, "empty", { message });
+    }
+    const extra = (data.lakes || []).length > 1
+      ? ` ${data.lakes.length} PLD lakes share this GRanD ID; showing the largest by reference area.`
+      : "";
+    const cell = (value, unit) => (Number.isFinite(value) && unit
+      ? `${escapeHtml(fmt(value, 3))} ${escapeHtml(unit)}` : "—");
+    out.innerHTML = `<p class="muted">NASA/CNES SWOT via Hydrocron, past 90 days.
+      PLD lake ${escapeHtml(data.lakeId)}${data.lakeName ? ` (${escapeHtml(data.lakeName)})` : ""}.
+      Water level and area, not storage or discharge.${escapeHtml(extra)}</p>
+      <p class="muted">Lake quality flags: 0 good, 1 suspect, 2 degraded, 3 bad (do not use).</p>
+      <table class="ffa"><thead><tr><th>Date (UTC)</th><th>Water level</th><th>Area</th><th>Quality flag (raw)</th></tr></thead>
+      <tbody>${data.rows.map((row) => `<tr><td>${escapeHtml(row.time)}</td>
+        <td>${cell(row.wse, row.units?.wse)}</td>
+        <td>${cell(row.area_total, row.units?.area_total)}</td>
+        <td>${escapeHtml(String(row.quality_flag))}</td></tr>`).join("")}</tbody></table>`;
+    setCard(card, "ready");
+  } catch (err) {
+    if (!current()) return;
+    console.warn("SWOT lake card:", err?.message);
+    setCard(card, "error", { message: "Could not read the SWOT lake sources.", retry: () => showDamSwot(t, dam) });
+  }
 }
 
 export function clearRiver() {

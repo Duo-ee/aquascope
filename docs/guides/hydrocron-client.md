@@ -3,8 +3,9 @@
 `aquascope.hydrocron.swot_observations` implements the Hydrocron client subtask
 of [#788](https://github.com/Rekin226/aquascope/issues/788). It reads Version D
 river reaches and prior lakes directly from NASA PO.DAAC, without an Earthdata
-login or API key. River/lake cards, stage comparison and the evidence ladder
-remain separate work.
+login or API key. River SWOT levels already use this client. Reservoir lake
+cards are described in [SWOT reservoir lake cards](swot-lakes.md). Stage
+comparison and the evidence ladder remain separate work.
 
 ```python
 from aquascope.hydrocron import swot_observations
