@@ -52,6 +52,7 @@ test("the Explorer names a snapped reach without blocking or overwriting the nex
     await page.evaluate(async (endpoint) => {
       const { CONFIG } = await import("/config.js?v=__BUILD__");
       CONFIG.waterwayOverpassURL = endpoint;
+      CONFIG.waterwayOverpassFallbackURLs = [];
       const { actions, state } = await import("/src/core.js?v=__BUILD__");
       const { initMapCard } = await import("/src/map-card.js?v=__BUILD__");
       document.body.classList.add("panel-collapsed");

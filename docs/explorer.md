@@ -37,17 +37,17 @@ whole river before one of its stretches, and picking it opens the point on the
 **River** tab: "Jamuna" lands on the Jamuna River in Bangladesh. A point that
 came without a name (a click, a `#p=` link) is titled with the nearest named
 water within 5 km, else the nearest town, and the line under the title says the
-name comes from OpenStreetMap. For the reach card and Route it, the Explorer can
-also look for named OpenStreetMap waterways near the snapped reach using Overpass.
-The card links to OpenStreetMap attribution when it uses that name. Without a
-waterway result, the card uses a Photon river name when available and shows
-"River reach N" otherwise.
+name comes from OpenStreetMap. For the reach card and Route it, the Explorer looks up named OpenStreetMap
+waterways near the snapped reach with Overpass, preferring a river over a canal
+over a stream and the nearest line of that kind. A lake or fountain never names
+the reach. The card links to OpenStreetMap attribution when it uses that name.
+Without a waterway result, the card uses a Photon river name when available and
+shows "River reach N" otherwise.
 
-To enable the lookup, set `waterwayOverpassURL` in `explorer/config.js` to an
-HTTPS Overpass interpreter that accepts cross-origin POSTs from your deployment.
-Choose an endpoint that supports the deployment's traffic. This setting is empty
-by default. The card renders while the lookup runs and uses the same fallback if
-the request fails or times out.
+`waterwayOverpassURL` in `explorer/config.js` is the HTTPS Overpass interpreter.
+`waterwayOverpassFallbackURLs` are tried when that interpreter fails or times
+out. Set the main URL to `null` to skip the lookup. The card renders while the
+lookup runs and uses the same fallback if every request fails or times out.
 
 Stations already mirrored in the [Archive](archive.md) load from it (one small
 file) instead of from the agency, so they are faster and do not add load

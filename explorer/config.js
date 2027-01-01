@@ -21,8 +21,11 @@ export const CONFIG = {
   duckdbModule: "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.32.0/+esm",
   // Pyodide runtime for the analysis worker.
   pyodideIndexURL: "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/",
-  // Optional CORS-enabled HTTPS Overpass endpoint for this deployment.
-  waterwayOverpassURL: null,
+  // CORS-enabled HTTPS Overpass interpreter used to name a snapped reach (#721).
+  // Set to null to keep the Photon / "River reach N" fallback only.
+  waterwayOverpassURL: "https://overpass.kumi.systems/api/interpreter",
+  // Tried in order when the first interpreter fails or times out.
+  waterwayOverpassFallbackURLs: ["https://overpass-api.de/api/interpreter"],
   // Written by the deploy step next to index.html: {"wheel": "aquascope-X.Y.Z-py3-none-any.whl"}.
   wheelsJson: "./wheels.json",
   // Cap on how far back to ask each agency, in years. null asks for the full

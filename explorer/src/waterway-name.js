@@ -33,11 +33,10 @@ export function nearestWaterway(elements, lat, lon) {
   return best?.name || null;
 }
 
-export async function lookupWaterway(lat, lon, { endpoint, timeout = TIMEOUT_MS, fetcher = fetch } = {}) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+async function lookupOnce(lat, lon, endpoint, timeout, fetcher) {
   let url;
-  try { url = new URL(endpoint); } catch { return null; }
-  if (url.protocol !== "https:") return null;
+  try { url = new URL(endpoint); } catch { return { ok: false, name: null }; }
+  if (url.protocol !== "https:") return { ok: false, name: null };
   const query = `[out:json][timeout:3];way(around:${RADIUS_M},${lat},${lon})["waterway"~"^(river|canal|stream)$"]["name"];out geom;`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
@@ -45,17 +44,27 @@ export async function lookupWaterway(lat, lon, { endpoint, timeout = TIMEOUT_MS,
     const response = await fetcher(url, {
       method: "POST", body: new URLSearchParams({ data: query }), signal: controller.signal,
     });
-    if (!response.ok) return null;
+    if (!response.ok) return { ok: false, name: null };
     const data = await response.json();
-    return nearestWaterway(data.elements, lat, lon);
-  } catch { return null; }
+    return { ok: true, name: nearestWaterway(data.elements, lat, lon) };
+  } catch { return { ok: false, name: null }; }
   finally { clearTimeout(timer); }
+}
+
+export async function lookupWaterway(lat, lon, { endpoint, endpoints, timeout = TIMEOUT_MS, fetcher = fetch } = {}) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  const list = (Array.isArray(endpoints) && endpoints.length ? endpoints : [endpoint]).filter(Boolean);
+  for (const candidate of list) {
+    const result = await lookupOnce(lat, lon, candidate, timeout, fetcher);
+    if (result.ok) return result.name;
+  }
+  return null;
 }
 
 // Reopening the same reach should reuse one lookup, including while it is in flight.
 // Do not retain failures: a later attempt can recover when the service is available.
 export function createWaterwayLookup({
-  endpoint, request = (lat, lon) => lookupWaterway(lat, lon, { endpoint }), now = Date.now, ttl = 300000, limit = 100,
+  endpoint, endpoints, request = (lat, lon) => lookupWaterway(lat, lon, { endpoint, endpoints }), now = Date.now, ttl = 300000, limit = 100,
 } = {}) {
   const cache = new Map();
   return (lat, lon) => {

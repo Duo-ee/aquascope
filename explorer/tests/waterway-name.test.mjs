@@ -19,15 +19,16 @@ test("ignore non-waterways, unnamed or distant lines and malformed geometry", ()
     { type: "way", tags: { waterway: "river" }, geometry: [] }], 0, 0), null);
 });
 
-test("recorded Basel Overpass and Cologne OSM data name the snapped Rhine reaches", () => {
-  // OSM data © OpenStreetMap contributors, ODbL. Basel: response from overpass.osm.ch,
-  // 2026-11-05, around 47.560169,7.589742. Cologne: named ways extracted from an OSM
-  // map API bbox, not an Overpass response; the fixture records its source and limitations.
+test("recorded Basel and Cologne Overpass answers name the snapped Rhine reaches", () => {
+  // OSM data © OpenStreetMap contributors, ODbL. Basel: overpass.osm.ch, 2026-11-05,
+  // around 47.560169,7.589742. Cologne: overpass.kumi.systems, 2027-01-01, around
+  // 50.937552,6.965579.
   const load = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
-  const basel = load("overpass-721-basel.json"), cologne = load("osm-721-cologne.json");
+  const basel = load("overpass-721-basel.json"), cologne = load("overpass-721-cologne.json");
   assert.equal(nearestWaterway(basel.elements, 47.560169, 7.589742), "Rhine");
   assert.equal(nearestWaterway(basel.elements, 47.5596, 7.5886), "Birsig", "the click can be closer to a tributary");
   assert.equal(nearestWaterway(cologne.elements, 50.937552, 6.965579), "Rhine");
+  assert.equal(nearestWaterway(cologne.elements, 50.9375, 6.97), "Rhine");
 });
 
 test("use geometry response and fall back on HTTP failure or abort", async () => {
@@ -52,6 +53,20 @@ test("contact no public endpoint without a configured HTTPS URL", async () => {
     assert.equal(await lookupWaterway(0, 0, { endpoint, fetcher: () => calls++ }), null);
   }
   assert.equal(calls, 0);
+});
+
+test("try the next Overpass interpreter when the first fails", async () => {
+  const seen = [];
+  const fetcher = async (url) => {
+    seen.push(String(url));
+    if (String(url).includes("first.test")) return { ok: false };
+    return { ok: true, json: async () => ({ elements: [way("Rhine", "river", 0)] }) };
+  };
+  assert.equal(await lookupWaterway(0, 0, {
+    endpoints: ["https://first.test/api/interpreter", "https://second.test/api/interpreter"],
+    fetcher,
+  }), "Rhine");
+  assert.deepEqual(seen, ["https://first.test/api/interpreter", "https://second.test/api/interpreter"]);
 });
 
 test("share in-flight requests, expire names, and retry failed lookups", async () => {
