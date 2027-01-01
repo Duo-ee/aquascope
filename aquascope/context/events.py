@@ -240,7 +240,22 @@ def _dam(r: dict[str, str]) -> dict[str, Any]:
         "capacity_mcm": num(r.get("capacity_mcm")), "main_use": r.get("main_use") or None,
         "dor_pc": num(r.get("dor_pc")), "lat": lat, "lon": lon,
         "gdw_id": r.get("gdw_id") or None,
+        "grand_id": _grand_id(r.get("grand_id")),
     }
+
+
+def _grand_id(value: object) -> int | None:
+    """GRanD v1.3 ID from the dam mirror; 0 and blanks mean the barrier is not in GRanD."""
+    if isinstance(value, bool) or value in (None, ""):
+        return None
+    try:
+        number = int(str(value).strip())
+    except ValueError:
+        try:
+            number = int(float(str(value)))
+        except ValueError:
+            return None
+    return number if number > 0 else None
 
 
 def _dam_line(d: dict[str, Any]) -> str:

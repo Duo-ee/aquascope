@@ -366,6 +366,7 @@ ARCHIVE_FOLDERS = [
     ("aquascope.waterbalance", "FOLDER"), ("aquascope.context._common", "MIRROR_FOLDER"),
     ("aquascope.context.floods_past", "FOLDER"), ("aquascope.archive.health_jobs", "FOLDER"),
     ("aquascope.archive.samples", "FOLDER"),
+    ("aquascope.archive.swot_lakes", "ARCHIVE_PATH"),
 ]
 
 

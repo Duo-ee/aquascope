@@ -15,6 +15,8 @@ from aquascope.utils.http_client import CachedHTTPClient, _EmscriptenResponse
 FIXTURES = Path(__file__).parent / "fixtures/hydrocron"
 REACH = {"feature_id": "63470800171", "start_time": "2024-07-01T00:00:00Z", "end_time": "2024-07-26T00:00:00Z"}
 LAKE = {**REACH, "feature": "PriorLake", "feature_id": "6350036102"}
+WILLOW = {"feature": "PriorLake", "feature_id": "7421108633",
+          "start_time": "2024-07-01T00:00:00Z", "end_time": "2024-08-15T00:00:00Z"}
 
 
 def response(name, browser=False, status=200):
@@ -57,6 +59,19 @@ def test_recorded_response(client, browser, query, name, count, wse, flag, area)
     assert client._client.get.call_args.kwargs["headers"] == {"Accept": "application/json"}
     assert swot_observations(**query, client=client) == result
     assert client._client.get.call_count == 1
+
+
+def test_recorded_willow_reservoir_keeps_area_and_fill_rows(client):
+    client._client.get.return_value = response("willow")
+    result = swot_observations(**WILLOW, client=client)
+    assert result["status"] == "ok" and len(result["observations"]) == 8
+    complete = [row for row in result["observations"] if row["time"] and row["wse"] is not None]
+    assert [row["time"] for row in complete] == [
+        "2024-07-16T14:53:01Z", "2024-07-19T04:12:39Z", "2024-08-06T11:38:06Z", "2024-08-09T00:57:44Z"]
+    assert complete[0]["area_total"] == 23.152445 and complete[0]["quality_flag"] == "0"
+    assert complete[1]["quality_flag"] == "2"
+    assert result["observations"][0]["time"] is None and result["observations"][0]["wse"] is None
+    assert "dschg" not in client._client.get.call_args.kwargs["params"]["fields"]
 
 
 @pytest.mark.parametrize("browser", [False, True])

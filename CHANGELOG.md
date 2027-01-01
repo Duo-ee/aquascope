@@ -8,6 +8,7 @@ All notable changes to AquaScope are documented here.
 ## [Unreleased]
 
 ### Added
+- **SWOT lake level and area on reservoir dams** (#788): a GRanD-to-PLD index, and a River-tab card that shows the past 90 days of SWOT water level, area and raw lake quality flags when a traced dam has a GRanD ID.
 - **Ghana hourly rainfall** (#922) adds `ghana_gmet` for GMet WIS2 SYNOP observations. Each reading uses the UTC report time and keeps the hour it covers. Gaps stay missing.
 - **Singapore NEA rainfall** (#927) adds five-minute totals from individual gauges to Python, the CLI and the dashboard.
   Request the latest snapshot or all pages of a Singapore date range, optionally filtered by station or bounding box.

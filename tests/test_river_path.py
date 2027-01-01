@@ -122,12 +122,14 @@ def test_dams_along_places_each_dam_on_the_path_with_its_facts():
         dict(_row(6, "No place", 47.0, 8.01), lat=""),
         _row(7, "Parked at 0, 0", 0.0, 0.0, cap="99"),
     ]
+    rows[1] = dict(rows[1], grand_id="1453")
     res = river_path.dams_along(PATH, reach_of_segment=[11, 12, 13], dam_km=2.0, min_catchment_km2=20.0, rows=rows)
     assert res["available"] is True and res["n_dams"] == 3
     # GDW leaves a name out more often than not; the reservoir's name stands in
     assert [d["name"] for d in res["dams"]] == ["Big dam", "Lake", "Lower weir"]
     big = res["dams"][0]
     assert big["capacity_mcm"] == 25.0 and big["purpose"] == "Hydroelectricity" and big["dor_pc"] == 0.8
+    assert big["grand_id"] == 1453 and res["dams"][1]["grand_id"] is None
     assert big["dor_source"] == "Global Dam Watch" and big["river_id"] == 11
     assert big["along_km"] == pytest.approx(0.005 * 111.32 * math.cos(math.radians(47.0)), abs=0.1)
     assert big["distance_km"] == pytest.approx(0.0005 * 110.574, abs=0.01)

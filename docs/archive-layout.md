@@ -314,7 +314,23 @@ Flood Forecasting*, HydroShare, resource
 [32aac3af553c4e1fbb997ec58d9de9b6](https://www.hydroshare.org/resource/32aac3af553c4e1fbb997ec58d9de9b6/).
 FloPy's Freyberg example, the MODFLOW sample, is not mirrored: the Explorer reads it from GitHub (public domain).
 
-## `swot/`: screened river crosswalk (experimental, pending first publication)
+## `swot/`: screened river crosswalk and lake index (experimental)
+
+### `swot/pld-grand/`: GRanD to Prior Lake IDs (pending first publication)
+
+Written manually by [`swot-lakes.yml`](https://github.com/Rekin226/aquascope/blob/main/.github/workflows/swot-lakes.yml).
+The workflow builds a review artifact by default; only an explicit publish run writes the Archive.
+
+| File | Columns / contract |
+| --- | --- |
+| `lakes.csv.gz` | one row per PLD lake: `grand_id`, `lake_id`, `lake_name`, `ref_area_km2` |
+| `manifest.json` | `schema_version=1`, `scope`, `sources`, `input_sha256`, file row counts/bytes/hashes, `summary`, `licence`, `caveat` |
+
+`aquascope.archive.swot_lakes.lookup_pld_lakes` returns `matched`, `no_lake` or `no_grand_id`.
+Several PLD lakes can share one GRanD ID. The index is a LakeSP Version D extract with
+`p_res_id`, not the full Prior Lake Database. See the [reservoir SWOT card notes](guides/swot-lakes.md).
+
+### `swot/geoglows-v2-sword-v17b/vpu=514/`: screened river crosswalk (experimental, pending first publication)
 
 Written manually by [`swot-crosswalk.yml`](https://github.com/Rekin226/aquascope/blob/main/.github/workflows/swot-crosswalk.yml).
 The workflow builds a review artifact by default; only an explicit publish run writes the Archive. There is

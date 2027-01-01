@@ -1,6 +1,7 @@
 # Hydrocron recorded responses
 
-Unmodified responses recorded on 2026-12-01 from NASA PO.DAAC Hydrocron.
+Unmodified responses recorded on 2026-12-01 from NASA PO.DAAC Hydrocron,
+except `willow.json`, recorded on 2027-01-01.
 Requests sent `Accept: application/json`, `output=geojson&compact=false`, with
 no key or authentication. All returned `Access-Control-Allow-Origin: *`.
 
@@ -8,6 +9,7 @@ no key or authentication. All returned `Access-Control-Allow-Origin: *`.
 | --- | --- | --- | --- |
 | reach.json | Reach / 63470800171 | 2024-07-01T00:00:00Z to 2024-07-26T00:00:00Z | 200 |
 | lake.json | PriorLake / 6350036102 | same | 200 |
+| willow.json | PriorLake / 7421108633 | 2024-07-01T00:00:00Z to 2024-08-15T00:00:00Z | 200 |
 | empty.json | Reach / 63470800171 | 2024-07-04T00:00:00Z to 2024-07-04T01:00:00Z | 400 |
 
 Reach requests used collection `SWOT_L2_HR_RiverSP_D` and fields

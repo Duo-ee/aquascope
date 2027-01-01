@@ -296,6 +296,7 @@ def test_dams_nearest_first_with_capacity(web):
     assert res["n_dams"] == 2 and [d["name"] for d in res["nearest"]] == ["Small Weir", "Big Dam"]
     assert res["total_capacity_mcm"] == 250.0
     assert res["nearest"][1]["year"] == 1960 and res["nearest"][0]["year"] is None
+    assert res["nearest"][1]["grand_id"] == 7 and res["nearest"][0]["grand_id"] is None
     assert res["summary"].startswith("2 dams within 50 km; nearest: Small Weir on the Drac")
     assert res["see_also"]["url"] == "https://www.globalwaterwatch.earth/" and "linked only" in res["see_also"]["note"]
     _assert_licensed(res)
