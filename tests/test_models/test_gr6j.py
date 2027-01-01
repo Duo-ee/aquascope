@@ -95,6 +95,31 @@ def test_store_capacities_and_time_base_must_be_positive(position: int, value: f
         GR6J(*params)
 
 
+def test_gr6j_beats_gr4j_on_log_nse_for_a_low_flow_series() -> None:
+    """A GR6J hydrograph is the observed series; GR4J with the shared X1-X4 cannot match the low flows."""
+    from aquascope.analysis.metrics import log_nse
+    from aquascope.models.rainfall_runoff import GR4J
+
+    dates = pd.date_range("2020-01-01", periods=800, freq="D")
+    rng = np.random.default_rng(3)
+    day = np.arange(len(dates))
+    season = 0.4 + 0.6 * np.sin(2 * np.pi * (day - 30) / 365) ** 2
+    precip = pd.Series(
+        np.where(rng.random(len(dates)) < 0.35, rng.gamma(1.5, 6.0, len(dates)) * season, 0.0),
+        index=dates,
+    )
+    pet = pd.Series(0.6 + 1.4 * (0.5 + 0.5 * np.sin(2 * np.pi * (day - 80) / 365)), index=dates)
+    observed = GR6J(280, 0.8, 70, 2.1, 0.2, 12.0).simulate(precip, pet).streamflow
+    gr4j = GR4J(280, 0.8, 70, 2.1).simulate(precip, pet).streamflow
+    assert observed.min() > 0.5
+    full = log_nse(observed.to_numpy(), observed.to_numpy())
+    rival = log_nse(observed.to_numpy(), gr4j.to_numpy())
+    low = observed <= observed.quantile(0.25)
+    assert full == pytest.approx(1.0)
+    assert rival < 0.0
+    assert log_nse(observed[low].to_numpy(), gr4j[low].to_numpy()) < rival
+
+
 def test_simulation_is_repeatable_and_keeps_timezone() -> None:
     dates = pd.date_range("2024-03-08", periods=7, freq="D", tz="America/New_York")
     precip = pd.Series([20, 0, 0, 0, 0, 0, 0], index=dates)

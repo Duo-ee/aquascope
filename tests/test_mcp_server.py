@@ -105,6 +105,9 @@ def test_describe_methods_lists_citations():
     out = m.describe_methods()
     assert out["return_periods"] == [2, 5, 10, 25, 50, 100]
     assert "lp3" in out["methods"] and "Bulletin 17C" in out["methods"]["lp3"]["citation"]
+    assert "Perrin" in out["methods"]["gr4j"]["citation"]
+    assert "Pushpalatha" in out["methods"]["gr5j"]["citation"]
+    assert "10.1016/j.jhydrol.2011.09.034" in out["methods"]["gr6j"]["citation"]
 
 
 def test_server_registers_tools_and_calls_through_sdk():

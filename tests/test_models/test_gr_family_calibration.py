@@ -6,7 +6,14 @@ import pytest
 
 from aquascope.analysis import metrics
 from aquascope.models.cemaneige import CemaNeige
-from aquascope.models.rainfall_runoff import GR4J, GR5J, GR6J, calibrate
+from aquascope.models.rainfall_runoff import (
+    GR4J,
+    GR5J,
+    GR5J_PARAM_BOUNDS,
+    GR6J,
+    GR6J_PARAM_BOUNDS,
+    calibrate,
+)
 
 
 def _forcing(days: int = 72) -> tuple[pd.Series, pd.Series]:
@@ -219,3 +226,13 @@ def test_rejects_invalid_calibration_inputs(name: str, bad: str) -> None:
             param_bounds=_fixed(model.params),
             maxiter=0,
         )
+
+
+def test_published_search_bounds_match_airgr_defaults() -> None:
+    # airGR 1.7.9 CreateCalibOptions maps [-9.99, 9.99] through TransfoParam_GR5J/GR6J.
+    assert GR5J_PARAM_BOUNDS["X4"] == (0.5, 20.0)
+    assert GR5J_PARAM_BOUNDS["X5"] == (0.0, 1.0)
+    assert GR6J_PARAM_BOUNDS["X5"] == (-1.998, 1.998)
+    assert GR6J_PARAM_BOUNDS["X6"][0] == pytest.approx(np.exp(-9.99))
+    assert GR5J_PARAM_BOUNDS["X1"][1] == pytest.approx(np.exp(9.99))
+    assert GR5J_PARAM_BOUNDS["X2"][1] == pytest.approx(np.sinh(9.99))
