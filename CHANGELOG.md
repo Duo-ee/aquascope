@@ -13,6 +13,7 @@ All notable changes to AquaScope are documented here.
   Request the latest snapshot or all pages of a Singapore date range, optionally filtered by station or bounding box.
 - **Baseline rows** (#896): `persistence` and `climatology` have rows of their own in `forecast_skill.parquet` and `forecast_skill_gauges.parquet`. They are not ranked as forecasts.
 - **Climatology skill in the daily scorecard** (#896): gauge records are read within the time budget, and `climatology()` is much faster.
+- Run experimental offline GR4J/GR5J/GR6J simulation or calibration from daily tables through Workbench, MCP and the hydro CLI (#311).
 - **The river card says when a forecast did not beat persistence** (#896): a line per model at gauges where today's flow did as well or better at 1 to 3 days, and a `persistence` list in the `forecast_skill` output.
 - **Listed in the MCP Registry** (#912): `server.json` describes `aquascope mcp` as `io.github.Rekin226/aquascope`
   (PyPI, stdio, run with `uvx` and the `mcp` extra), the README carries the registry's ownership line, and the release
