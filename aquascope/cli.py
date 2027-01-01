@@ -1227,6 +1227,15 @@ def cmd_flood(args: argparse.Namespace) -> None:
         if series is None:
             print("  --forecast needs a river_id.")
             sys.exit(1)
+    gauge_source = gauge_station_id = None
+    if args.gauge:
+        if "/" not in args.gauge:
+            print("  --gauge needs SOURCE/STATION_ID, for example usgs/USGS-01646500.")
+            sys.exit(1)
+        gauge_source, gauge_station_id = args.gauge.split("/", 1)
+        if not args.gauge_flow:
+            print("  --gauge needs --gauge-flow peak or event.")
+            sys.exit(1)
     def geo(x: str) -> str:
         p = Path(x)
         return p.read_text() if not x.lstrip().startswith(("{", "[")) and p.exists() else x
@@ -1235,7 +1244,9 @@ def cmd_flood(args: argparse.Namespace) -> None:
         edits = floodsim.edits_from([geo(x) for x in args.levee or []], args.crest or [],
                                     [geo(x) for x in args.breach or []], args.invert or [])
         out = floodsim.flood_reach(args.river, lat, lon, return_period=args.rp, flow_cms=args.flow, series=series,
-                                   hours=args.hours, coarse=not args.fine, edits=edits, compare=bool(edits))
+                                   hours=args.hours, coarse=not args.fine, edits=edits, compare=bool(edits),
+                                   gauge_flow=args.gauge_flow, gauge_source=gauge_source,
+                                   gauge_station_id=gauge_station_id, start=args.start, end=args.end)
     except (LookupError, ValueError, RuntimeError, ImportError, OSError) as exc:
         print(f"  Could not flood this reach: {exc}")
         sys.exit(1)
@@ -5401,6 +5412,14 @@ def main() -> None:
     p_flood.add_argument("--rp", type=float, default=None, help="The return period, years (100 by default)")
     p_flood.add_argument("--flow", type=float, default=None, help="Or a flow at this reach, m3/s")
     p_flood.add_argument("--forecast", action="store_true", help="Or GEOGLOWS's 15-day forecast as a hydrograph")
+    p_flood.add_argument("--gauge", default=None, metavar="SOURCE/STATION_ID",
+                         help="Or a gauge's measured discharge (#868): SOURCE/STATION_ID")
+    p_flood.add_argument("--gauge-flow", choices=["peak", "event"], default=None,
+                         help="With --gauge: the record peak, or a past event as a hydrograph")
+    p_flood.add_argument("--start", default=None, metavar="YYYY-MM-DD",
+                         help="With --gauge-flow event: the first day of the window")
+    p_flood.add_argument("--end", default=None, metavar="YYYY-MM-DD",
+                         help="With --gauge-flow event: the last day of the window")
     p_flood.add_argument("--hours", type=float, default=None,
                          help="The cap of a steady run in hours (72); a hydrograph runs to its end")
     p_flood.add_argument("--fine", action="store_true",

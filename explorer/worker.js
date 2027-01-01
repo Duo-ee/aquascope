@@ -1758,7 +1758,8 @@ json.dumps(_out, default=str)
 // window's terrain (a Float32Array the page read from the Terrarium tiles) and returns the grid the GPU or the
 // fallback worker floods: the burnt bed and Manning's n as Float32Arrays, the inflows, the edges and the words;
 // op "forecast", op "gauge" and op "routed" return a hydrograph at the clicked reach. "gauge" reads measured
-// discharge from the Archive first, then its agency fallback. Levees and breaches (#663): "prepare" takes
+// discharge from the Archive first, then its agency fallback; with flow "peak" or "event" it returns the Flood it
+// choice (#868). Levees and breaches (#663): "prepare" takes
 // the drawn lines as edits (aquascope.floodsim.edit_grid) and returns the edited terrain; op "profile" gives the
 // ground and the flood level along a line and the crest the code suggests (levee_profile, z: the run's largest
 // depth); op "exposure" counts what gets flooded before and after (compare_exposure, z: the two depths over the
@@ -1819,9 +1820,15 @@ try:
     elif _a["op"] == "forecast":
         _out = {"ok": True, **_fs.forecast_series(int(_k["river_id"]))}
     elif _a["op"] == "gauge":
-        _out = {"ok": True, **_fs.gauge_flow_series(
-            str(_k["source"]), str(_k["station_id"]), name=_k.get("name"), start=_k.get("start"),
-            end=_k.get("end"), period_start=_k.get("period_start"), years=_k.get("years"))}
+        if _k.get("flow"):
+            _out = {"ok": True, **_fs.gauge_flow_choice(
+                str(_k["source"]), str(_k["station_id"]), name=_k.get("name"), flow=str(_k["flow"]),
+                start=_k.get("start"), end=_k.get("end"), period_start=_k.get("period_start"),
+                years=_k.get("years"))}
+        else:
+            _out = {"ok": True, **_fs.gauge_flow_series(
+                str(_k["source"]), str(_k["station_id"]), name=_k.get("name"), start=_k.get("start"),
+                end=_k.get("end"), period_start=_k.get("period_start"), years=_k.get("years"))}
     elif _a["op"] == "routed":
         _p = _FS[str(_k["river_id"])]
         _out = {"ok": True, **_fs.routed_series(_p, float(_k.get("return_period") or 100),

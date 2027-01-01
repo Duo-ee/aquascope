@@ -64,7 +64,8 @@ export function theLabel(label) {
  */
 export function flowLine(run, q) {
   const c = run.g.click;
-  const said = run.choice.flow_cms || run.choice.forecast === "peak" || String(run.words).includes(q(c.flow_cms));
+  const said = run.choice.flow_cms || run.choice.forecast === "peak" || run.choice.gauge === "peak" ||
+    String(run.words).includes(q(c.flow_cms));
   const about = c.return_period && !run.choice.return_period ? `, about the ${Math.round(c.return_period)}-year flow,` : "";
   return { words: run.words, rest: `${about} at this reach${said ? "" : ` (${q(c.flow_cms)})`}. ` +
     `Every river in view at the same return period: ${run.g.sources.length} inflows.` };

@@ -62,7 +62,8 @@ __all__ = [
     "cell_velocity", "channel_depth", "compare_depths", "corridor",
     "decode_png_rgb", "edge_codes", "flood_reach", "flow_curve", "flow_for", "flow_words", "forecast_series",
     "frame_times",
-    "depth_from_payload", "depth_over_terrain", "depth_payload", "gauge_flow_series", "jrc_on_grid", "routed_series",
+    "depth_from_payload", "depth_over_terrain", "depth_payload", "gauge_flow_choice", "gauge_flow_series",
+    "jrc_on_grid", "routed_series",
     "study_flood_inundation", "to_geotiff", "to_geotiff_bytes", "to_ugrid", "validate_flood_scenario",
     "wall_contact", "wall_words",
     "matched_flow", "pixel_size_m", "plan_window", "prepare_grid", "reach_curve", "return_period_for", "ritter",
@@ -1818,18 +1819,33 @@ def flood_reach(river_id: int | None = None, lat: float | None = None, lon: floa
                 series: dict[str, Any] | None = None, hours: float | None = None, coarse: bool = False,
                 terrain_fetch: Callable[[str], bytes] | None = None, frames: bool = True,
                 edits: list[dict[str, Any]] | None = None, compare: bool = False,
+                gauge_flow: str | None = None, gauge_source: str | None = None,
+                gauge_station_id: str | None = None, gauge_name: str | None = None,
+                start: Any = None, end: Any = None, period_start: Any = None, years: int | None = None,
                 **plan_kwargs: Any) -> dict[str, Any]:
     """A screening flood from a river reach (``river_id``, or the reach nearest ``lat``/``lon``), the whole way:
     :func:`plan_window`, the terrain (:func:`terrain_window`), :func:`prepare_grid` and :func:`run_grid`.
 
-    The flow is ``return_period`` (years; 100 when nothing is given), ``flow_cms`` (m3/s at the clicked reach) or
-    ``series`` (a hydrograph at the clicked reach, ``{"t_s": [...], "q": [...], "label": ...}``). ``hours`` caps
-    the run (:data:`CAP_HOURS` by default; a hydrograph runs to its end). ``edits`` are levees and breaches
-    (:func:`edit_grid`) applied to the grid before the run; with ``compare`` the grid is also run without them,
-    and the answer has ``before`` (its grid, run and summary) and the summary a ``change`` (:func:`compare_runs`).
+    The flow is ``return_period`` (years; 100 when nothing is given), ``flow_cms`` (m3/s at the clicked reach),
+    ``series`` (a hydrograph at the clicked reach, ``{"t_s": [...], "q": [...], "label": ...}``) or a measured
+    gauge flow: ``gauge_flow`` ``"peak"`` (the record peak as a steady flow) or ``"event"`` (a date window as a
+    hydrograph), with ``gauge_source`` and ``gauge_station_id``. ``hours`` caps the run (:data:`CAP_HOURS` by
+    default; a hydrograph runs to its end). ``edits`` are levees and breaches (:func:`edit_grid`) applied to the
+    grid before the run; with ``compare`` the grid is also run without them, and the answer has ``before`` (its
+    grid, run and summary) and the summary a ``change`` (:func:`compare_runs`).
     Returns ``{"plan", "grid", "run", "summary"}``."""
     if series is not None:
         choice: dict[str, Any] = {"series": series, "label": series.get("label") or "a hydrograph"}
+    elif gauge_flow is not None:
+        if not gauge_source or not gauge_station_id:
+            raise ValueError("a gauge flow needs gauge_source and gauge_station_id")
+        picked = gauge_flow_choice(
+            str(gauge_source), str(gauge_station_id), name=gauge_name, flow=str(gauge_flow),
+            start=start, end=end, period_start=period_start, years=years,
+        )
+        choice = dict(picked["choice"])
+        if "label" not in choice:
+            choice["label"] = picked["words"]
     elif flow_cms is not None:
         choice = {"flow_cms": float(flow_cms)}
     else:
@@ -2098,6 +2114,44 @@ def gauge_flow_series(source: str, station_id: str, *, name: str | None = None, 
         "label": label,
         "note": str(fetched.get("note") or ""),
     }
+
+
+def gauge_flow_choice(source: str, station_id: str, *, name: str | None = None, flow: str = "peak",
+                      start: Any = None, end: Any = None, period_start: Any = None, years: int | None = None,
+                      around_peak_days: int = 7) -> dict[str, Any]:
+    """A gauge's measured discharge as a Flood it choice: the record peak, or a past event as a hydrograph.
+
+    ``flow`` is ``"peak"`` (a steady ``flow_cms`` at the record peak) or ``"event"`` (the existing
+    ``{series, label}`` path). An event with no ``start`` and ``end`` takes a window of ``around_peak_days``
+    either side of the record peak. The returned ``words`` always name the station, the date and m³/s.
+    """
+    import pandas as pd
+
+    kind = str(flow or "peak")
+    if kind not in ("peak", "event"):
+        raise ValueError("gauge flow must be peak or event")
+    if around_peak_days < 0:
+        raise ValueError("around_peak_days must be 0 or more")
+    if kind == "event" and (start is None) != (end is None):
+        raise ValueError("a past event needs both start and end, or neither")
+    if kind == "event" and start is None and end is None:
+        full = gauge_flow_series(source, station_id, name=name, period_start=period_start, years=years)
+        peak = pd.Timestamp(full["peak_at"])
+        start = (peak - pd.Timedelta(days=int(around_peak_days))).date().isoformat()
+        end = (peak + pd.Timedelta(days=int(around_peak_days))).date().isoformat()
+    rec = gauge_flow_series(
+        source, station_id, name=name, start=start if kind == "event" else None,
+        end=end if kind == "event" else None, period_start=period_start, years=years,
+    )
+    display = str(name or rec["station"].get("name") or f"{source}/{station_id}")
+    peak_day = pd.Timestamp(rec["peak_at"]).strftime("%d %b %Y")
+    if kind == "peak":
+        words = f"the {display} gauge record peak, {rec['peak_cms']:,.3g} m³/s on {peak_day}"
+        choice: dict[str, Any] = {"flow_cms": rec["peak_cms"]}
+    else:
+        words = rec["label"]
+        choice = {"series": {"t_s": rec["t_s"], "q": rec["q"]}, "label": rec["label"]}
+    return {**rec, "flow": kind, "choice": choice, "words": words}
 
 
 def forecast_series(river_id: int, *, stats: dict[str, Any] | None = None) -> dict[str, Any]:

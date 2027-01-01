@@ -41,6 +41,7 @@ import {
 import { cancelDraw, drawSketches, onSketchClick, onSketchMove, startLineDraw } from "./floodsim-sketch.js?v=__BUILD__";
 import { sourceLines } from "./flood-views-core.js?v=__BUILD__";
 import { designFlowWords, flowFor } from "./design-flow-core.js?v=__BUILD__";
+import { nearestDischargeGauge } from "./floodsim-gauge-core.js?v=__BUILD__";
 
 const SRC = "floodsim-depth";
 const ROW = "floodit";
@@ -100,10 +101,26 @@ async function floodsim(op, args, z) {
 
 const curveOf = (p) => (p && p.reaches && p.reaches[String(p.river_id)] && p.reaches[String(p.river_id)].curve) || null;
 
+function gaugeHere() {
+  if (!target) return null;
+  return nearestDischargeGauge(state.stations, state.hidden, target.lat, target.lon);
+}
+
 /** The worker's choice from the picker's: { return_period } | { flow_cms } | { series, label }. */
 async function resolveChoice(choice) {
   if (choice.return_period) return { pick: { return_period: Number(choice.return_period) }, words: `the ${choice.return_period}-year flow` };
   if (choice.flow_cms) return { pick: { flow_cms: Number(choice.flow_cms) }, words: `${q(Number(choice.flow_cms))}` };
+  if (choice.gauge === "peak" || choice.gauge === "event") {
+    const near = gaugeHere();
+    if (!near) throw new Error("no discharge gauge near this reach");
+    const g = near.r;
+    setStatus(`Reading ${g.name || g.station_id}'s measured discharge…`);
+    const f = await floodsim("gauge", {
+      source: g.source, station_id: g.station_id, name: g.name || g.station_id, flow: choice.gauge,
+      start: choice.start || null, end: choice.end || null, period_start: g.period_start || null,
+    });
+    return { pick: f.choice, words: f.words, series: f, start: String(f.start).slice(0, 10) };
+  }
   if (choice.forecast === "peak" || choice.forecast === "hydrograph") {
     setStatus("Reading GEOGLOWS's 15-day forecast here…");
     const f = await floodsim("forecast", { river_id: target.river_id });
@@ -260,6 +277,8 @@ function labelOf(choice, g) {
   if (choice.forecast === "peak") return "forecast peak";
   if (choice.forecast === "hydrograph") return "15-day forecast";
   if (choice.routed) return `Route it's ${choice.routed}-year wave`;
+  if (choice.gauge === "peak") return "gauge record peak";
+  if (choice.gauge === "event") return "past event at the gauge";
   return g.label;
 }
 
@@ -268,6 +287,10 @@ function choiceAction(choice) {
   if (choice.flow_cms) return { flow_cms: Number(choice.flow_cms) };
   if (choice.forecast) return { flow: choice.forecast === "peak" ? "forecast_peak" : "forecast" };
   if (choice.routed) return { flow: "route", return_period: Number(choice.routed) };
+  if (choice.gauge === "peak") return { flow: "gauge_peak" };
+  if (choice.gauge === "event") {
+    return { flow: "gauge_event", ...(choice.start ? { start: choice.start } : {}), ...(choice.end ? { end: choice.end } : {}) };
+  }
   return {};
 }
 
@@ -508,6 +531,13 @@ function ensurePanel() {
   el.addEventListener("submit", (e) => {
     e.preventDefault();
     if (e.target.classList.contains("fi-crest-form")) { if (pending) setCrest(Number(el.querySelector("#fi-crest-num").value), { commit: true }); return; }
+    if (e.target.classList.contains("fi-gauge-form")) {
+      if (!target) return;
+      const start = (el.querySelector("#fi-gstart") || {}).value || null;
+      const end = (el.querySelector("#fi-gend") || {}).value || null;
+      floodIt(target, { choice: { gauge: "event", start, end } });
+      return;
+    }
     const v = Number(el.querySelector("#fi-q").value);
     if (v > 0 && target) floodIt(target, { choice: { flow_cms: v } });
   });
@@ -554,6 +584,8 @@ function render() {
   const name = target ? (target.name || `River reach ${target.river_id}`) : "River reach";
   const chips = CHOICES.map((T) => chip(T, cur, curve)).join("");
   const fc = cur && cur.forecast === "peak";
+  const near = gaugeHere();
+  const gp = cur && cur.gauge === "peak";
   const fl = run ? flowLine(run, q) : null;
   const flowHtml = run ? `<p class="fi-flow"><b>${escapeHtml(cap(fl.words))}</b>${escapeHtml(fl.rest)}</p>` :
     (curve ? `<p class="fi-flow muted">Flows: ${escapeHtml(designFlowWords(curve))}.</p>` : "");
@@ -588,6 +620,14 @@ function render() {
   const picker = `<div class="fi-flows" role="group" aria-label="The flow">${chips}
       <button type="button" class="fi-chip fi-wide${fc ? " on" : ""}" data-act="peak" aria-pressed="${fc}" title="The highest flow of GEOGLOWS's 15-day forecast here">Forecast peak</button>
     </div>
+    ${near ? `<div class="fi-gauge">
+      <button type="button" class="fi-chip fi-wide${gp ? " on" : ""}" data-act="gauge-peak" aria-pressed="${gp}" title="The highest measured discharge at ${escapeHtml(near.r.name || near.r.station_id)}">Gauge peak</button>
+      <form class="fi-gauge-form">
+        <input id="fi-gstart" type="date" aria-label="Past event start"${cur && cur.gauge === "event" && cur.start ? ` value="${escapeHtml(cur.start)}"` : ""} />
+        <input id="fi-gend" type="date" aria-label="Past event end"${cur && cur.gauge === "event" && cur.end ? ` value="${escapeHtml(cur.end)}"` : ""} />
+        <button type="submit" class="btn small">Past event</button>
+      </form>
+    </div>` : ""}
     <form class="fi-more">
       <select id="fi-hydro" aria-label="A hydrograph instead of a steady flow">
         <option value="">Hydrograph…</option>
@@ -615,6 +655,7 @@ function onPanelClick(e) {
   if (rp) { floodIt(target, { choice: { return_period: Number(rp) } }); return; }
   if (!act) return;
   if (act === "peak") floodIt(target, { choice: { forecast: "peak" } });
+  else if (act === "gauge-peak") floodIt(target, { choice: { gauge: "peak" } });
   else if (act === "close" || act === "clear") clearByUndo({ close: act === "close" });
   else if (act === "back") { if (currentMesh()) clearMesh(); }
   else if (act === "swipe") { other = runs.filter((r) => r !== shown).at(-1) || null; setSwipe(!swipe.on); }
@@ -1036,6 +1077,8 @@ export async function floodReach(reach, a = {}, { by = "rules" } = {}) {
   else if (a.flow === "forecast_peak") choice = { forecast: "peak" };
   else if (a.flow === "forecast") choice = { forecast: "hydrograph" };
   else if (a.flow === "route") choice = { routed: Number(a.return_period || 100) };
+  else if (a.flow === "gauge_peak") choice = { gauge: "peak" };
+  else if (a.flow === "gauge_event") choice = { gauge: "event", start: a.start || null, end: a.end || null };
   else if (a.return_period) choice = { return_period: Number(a.return_period) };
   return floodIt(reach, { choice, by });
 }

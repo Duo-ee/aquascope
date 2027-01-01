@@ -15,6 +15,12 @@
 .fi-chip:hover { background: var(--bg-soft); }
 .fi-chip.on { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 12%, var(--surface-solid)); }
 .fi-chip.on em, .fi-chip.on small { color: var(--ink-2); }
+.fi-gauge { display: grid; gap: 3px; margin-top: .35rem; }
+.fi-gauge-form { display: flex; gap: .35rem; align-items: center; }
+.fi-gauge-form input[type="date"] {
+  font: inherit; font-size: .7rem; padding: .18rem .25rem; border: 1px solid var(--line); border-radius: var(--radius-xs);
+  background: var(--bg); color: var(--ink); min-width: 0; flex: 1;
+}
 .fi-more { display: flex; gap: .35rem; margin-top: .35rem; align-items: center; }
 .fi-more select, .fi-num input {
   font: inherit; font-size: .74rem; padding: .22rem .35rem; border: 1px solid var(--line); border-radius: var(--radius-xs);
@@ -39,7 +45,7 @@
 
 /* while the run is open in the flood views: a strip at the top right, so the views' own panels have the map */
 .floodit.mini { top: 64px; bottom: auto; }
-.floodit.mini .fi-more, .floodit.mini .fi-flow, .floodit.mini .fi-how { display: none; }
+.floodit.mini .fi-more, .floodit.mini .fi-gauge, .floodit.mini .fi-flow, .floodit.mini .fi-how { display: none; }
 
 /* a phone: a bottom sheet, folded to the answer after a run so the flood above shows */
 @media (max-width: 640px) {
@@ -47,7 +53,7 @@
      camera keeps the flood above the sheet (floodsim-map.js padding()) */
   .floodit { width: auto; top: auto; bottom: 150px; max-height: 40vh; }
   .floodit.done { max-height: 34vh; }
-  .floodit.done .fi-more, .floodit.done .fi-flow, .floodit.done .fi-credit, .floodit.done .wi-kicker { display: none; }
+  .floodit.done .fi-more, .floodit.done .fi-gauge, .floodit.done .fi-flow, .floodit.done .fi-credit, .floodit.done .wi-kicker { display: none; }
   .floodit.done .fi-how { display: none; }
   .fi-flows { grid-template-columns: repeat(5, 1fr) 1.7fr; }
   .floodit.mini { top: auto; bottom: 8px; max-height: 22vh; }
