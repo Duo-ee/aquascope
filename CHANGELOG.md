@@ -8,6 +8,7 @@ All notable changes to AquaScope are documented here.
 ## [Unreleased]
 
 ### Added
+- **Robustness pass, first slice** (#786): `aquascope.robustness` re-runs a flood-frequency or Mann-Kendall trend claim across the forks on the method registry, with a run cap and a time budget, and grades the claim holds, shifts or flips. Each grade lists the fork runs that produced it. `aquascope robustness` and the workbench analysis `robustness` run the same code, keyless. The claim ledger, Study Desk panel, Critic caveat and Bench metric are still to come.
 - **Ghana hourly rainfall** (#922) adds `ghana_gmet` for GMet WIS2 SYNOP observations. Each reading uses the UTC report time and keeps the hour it covers. Gaps stay missing.
 - **Singapore NEA rainfall** (#927) adds five-minute totals from individual gauges to Python, the CLI and the dashboard.
   Request the latest snapshot or all pages of a Singapore date range, optionally filtered by station or bounding box.

@@ -1073,6 +1073,27 @@ def aquifer_drawdown(*, transmissivity: float, storativity: float, pumping_rate:
     }
 
 
+def robustness(df: pd.DataFrame, column: str | None = None, *, claim: str = "frequency",
+               return_period: float = 100.0, estimator: str = "gev_lmoments",
+               threshold: float | None = None, max_runs: int = 8,
+               time_budget_s: float = 15.0) -> dict[str, Any]:
+    """Re-run a flood-frequency or trend claim across the registry forks and grade it."""
+    from aquascope.robustness import assess_frequency, assess_trend
+
+    if claim not in {"frequency", "trend"}:
+        raise ValueError("claim must be 'frequency' or 'trend'")
+    prefer = "discharge" if claim == "frequency" else "value"
+    col = pick_column(df, column, prefer=prefer)
+    series = datetime_indexed(df, col)
+    if claim == "frequency":
+        result = assess_frequency(series, return_period=return_period, estimator=estimator,
+                                  threshold=threshold, max_runs=max_runs, time_budget_s=time_budget_s)
+    else:
+        result = assess_trend(series, max_runs=max_runs, time_budget_s=time_budget_s)
+    result["column"] = col
+    return jsonable(result)
+
+
 # ── the registry the CLI, MCP and the browser share ─────────────────────────
 
 TOOLS: dict[str, dict[str, Any]] = {
@@ -1100,6 +1121,8 @@ TOOLS: dict[str, dict[str, Any]] = {
     "sgi_drought": {"func": sgi_drought, "needs": "frame", "summary": "Groundwater drought index and events."},
     "recharge": {"func": recharge, "needs": "frame", "summary": "Water-table fluctuation recharge."},
     "aquifer_drawdown": {"func": aquifer_drawdown, "needs": "none", "summary": "Theis drawdown at a distance."},
+    "robustness": {"func": robustness, "needs": "frame",
+                   "summary": "Re-run a flood or trend claim across the registry forks and grade it."},
 }
 
 

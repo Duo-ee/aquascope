@@ -141,6 +141,7 @@ nav:
     - Solve design contract: solve-design.md
     - Studio (a complete study at a place, by a crew): studio.md
     - Advanced studies (change, climate, what if): advanced_studies.md
+    - Robustness (would another analyst reach the same verdict): robustness.md
     - Studio design contract: studio-design.md
     - AquaScope Bench (agents on the playbooks): hydrogym.md
     - AquaScope Bench calibration environment (Phase 0): gym.md
